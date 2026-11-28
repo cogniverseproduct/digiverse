@@ -11,6 +11,7 @@ values into chat, tickets or logs.
 |---|---|---|---|
 | `JWT_SECRET` | **Yes** | Yes | >= 32 random characters (`openssl rand -hex 32`). Generate a NEW value for production. Boot logs a `[config]` error if missing/short. |
 | `DATABASE_URL` | **Yes** | Yes | Managed Postgres, pooled string. Selects Postgres automatically. Do not set `DATABASE_DRIVER` in production. |
+| `DATABASE_SSL_CA` | **Yes for Supabase** | No (public certificate) | PEM text of the provider's root CA (Supabase: Project Settings -> Database -> SSL Configuration -> Download certificate). Turns on TLS with the server verified. Without it a Supabase URL connects **unencrypted**; `sslmode=require` fails (Supabase's CA is private) and `sslmode=no-verify` encrypts without verifying. Boot logs a `[config]` warning in both cases. |
 | `SETUP_KEY` | First run only | Yes | >= 24 chars; allows creating the first Super Admin remotely. **Remove it after setup.** (It re-opens setup if every Super Admin is ever disabled/removed.) |
 | `BLOB_READ_WRITE_TOKEN` | For uploads | Yes | Added when a **public** Blob store is connected. Without it uploads are refused on Vercel. |
 | `PUBLIC_APP_URL` | Recommended | No | Canonical origin (absolute media URLs in exported sites, CORS). Falls back to Vercel's production URL, which makes preview deployments point at production. |

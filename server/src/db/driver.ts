@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import {
   getDatabaseDriverName,
   getDatabaseUrl,
+  getPostgresConnectionSettings,
   getSqlitePathOverride,
   isVercelRuntime,
   type DatabaseDriverName
@@ -283,9 +284,12 @@ async function createPostgresDatabase(): Promise<Database> {
   const Pool = pg.default?.Pool ?? (pg as any).Pool;
 
   // Serverless functions run many short-lived instances; keep each pool small
-  // and rely on the provider's connection pooler (e.g. Neon "-pooler" host).
+  // and rely on the provider's connection pooler (e.g. Neon "-pooler" host, Supabase transaction pooler).
+  // DATABASE_SSL_CA turns on TLS with the server verified against that CA (see getPostgresConnectionSettings).
+  const settings = getPostgresConnectionSettings(connectionString);
   const pool = new Pool({
-    connectionString,
+    connectionString: settings.connectionString,
+    ...(settings.ssl ? { ssl: settings.ssl } : {}),
     max: Number(process.env.PG_POOL_MAX || (isVercelRuntime() ? 3 : 10)),
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 10_000

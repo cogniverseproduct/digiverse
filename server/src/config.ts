@@ -151,6 +151,15 @@ export function getProductionConfigProblems(): string[] {
   if (isVercelRuntime() && !readEnv('DATABASE_URL')) {
     problems.push('DATABASE_URL is not set: SQLite cannot be used on Vercel, so every database request will fail.');
   }
+  const dbUrl = readEnv('DATABASE_URL');
+  if (isVercelRuntime() && dbUrl && !readEnv('DATABASE_SSL_CA')) {
+    const sslmode = /[?&]sslmode=([^&]+)/i.exec(dbUrl)?.[1]?.toLowerCase();
+    if (!sslmode || sslmode === 'disable') {
+      problems.push('DATABASE_URL connects without encryption: set DATABASE_SSL_CA to the database provider\'s CA certificate.');
+    } else if (sslmode === 'no-verify') {
+      problems.push('DATABASE_URL uses sslmode=no-verify (encrypted, server not verified): set DATABASE_SSL_CA to verify it.');
+    }
+  }
   if (isVercelRuntime() && !readEnv('GOOGLE_DRIVE_API_KEY') && !readEnv('GOOGLE_ACCESS_TOKEN')) {
     problems.push('GOOGLE_DRIVE_API_KEY is not set: Google Drive images, galleries and videos will not load.');
   }
@@ -166,6 +175,49 @@ export function getProductionConfigProblems(): string[] {
 
 export function getDatabaseUrl(): string | undefined {
   return readEnv('DATABASE_URL');
+}
+
+const SSL_URL_PARAMS = ['sslmode', 'ssl', 'sslrootcert', 'sslcert', 'sslkey', 'uselibpqcompat'];
+
+/**
+ * DATABASE_SSL_CA: PEM text of the database provider's root certificate (Supabase: Project Settings -> Database ->
+ * SSL Configuration -> Download certificate). Literal "\n" sequences are accepted for one-line environment values.
+ */
+export function getDatabaseSslCa(): string | undefined {
+  const raw = readEnv('DATABASE_SSL_CA');
+  if (!raw) return undefined;
+  const pem = raw.replace(/\\n/g, '\n').trim();
+  if (!/-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----/.test(pem)) {
+    // A broken value must never silently fall back to an unverified or unencrypted connection.
+    throw new Error('DATABASE_SSL_CA is set but is not a PEM certificate (expected -----BEGIN CERTIFICATE----- ... -----END CERTIFICATE-----).');
+  }
+  return pem;
+}
+
+export interface PostgresConnectionSettings {
+  connectionString: string;
+  /** Present when DATABASE_SSL_CA is set: TLS with the server certificate verified against that CA. */
+  ssl?: { ca: string; rejectUnauthorized: true };
+}
+
+/**
+ * Connection settings for node-postgres. With DATABASE_SSL_CA the connection is encrypted AND the server is verified
+ * against that CA. TLS settings in the URL are then removed, because node-postgres lets them override the `ssl` option.
+ * Without it the URL is used exactly as given.
+ */
+export function getPostgresConnectionSettings(connectionString: string): PostgresConnectionSettings {
+  const ca = getDatabaseSslCa();
+  if (!ca) return { connectionString };
+
+  let cleaned = connectionString;
+  try {
+    const url = new URL(connectionString);
+    for (const name of SSL_URL_PARAMS) url.searchParams.delete(name);
+    cleaned = url.toString();
+  } catch {
+    throw new Error('DATABASE_URL is not a valid URL (check that special characters in the password are percent-encoded, e.g. @ as %40).');
+  }
+  return { connectionString: cleaned, ssl: { ca, rejectUnauthorized: true } };
 }
 
 /** Optional override for the local SQLite file (used by tests and scripts). */

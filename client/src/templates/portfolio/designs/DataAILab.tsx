@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { BookOpen, Check, Copy, ExternalLink, FileText, GitBranch, Mail, Quote } from 'lucide-react';
 import type { PortfolioTemplateProps } from '../types';
 import { normalizePortfolio } from '../kit/data';
-import { BackgroundBlock, PfReveal, SmartImg, SocialRow, mailto, scrollToId, useActiveSection, useFonts } from '../kit/ui';
+import { PfReveal, SmartImg, SocialRow, mailto, scrollToId, useActiveSection, useFonts } from '../kit/ui';
+import { usePortfolioSupplements } from '../kit/supplements';
+import { withSupplementNav } from '../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400&display=swap';
 const SANS = '"IBM Plex Sans", system-ui, sans-serif';
@@ -40,7 +42,9 @@ export const DataAILab: React.FC<PortfolioTemplateProps> = (props) => {
   const [open, setOpen] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const pubs = d.publications.filter((p) => type === 'All' || p.type === type);
-  const links = [d.has.publications && ['Publications', 'ai-pubs'], d.has.projects && ['Projects', 'ai-proj'], d.has.skills && ['Methods', 'ai-skills'], (d.has.experience || d.has.education) && ['CV', 'ai-cv'], ['Contact', 'ai-contact']].filter(Boolean) as [string, string][];
+  const linksBase = [d.has.publications && ['Publications', 'ai-pubs'], d.has.projects && ['Projects', 'ai-proj'], d.has.skills && ['Methods', 'ai-skills'], (d.has.experience || d.has.education) && ['CV', 'ai-cv'], ['Contact', 'ai-contact']].filter(Boolean) as [string, string][];
+  const sup = usePortfolioSupplements(d, 'data-ai-lab', { head: SERIF, body: SANS, bg: '#070D1A', fg: '#CBD5E1', primary: '#2DD4BF', accent: '#2DD4BF', surface: '#0B1426', onPrimary: '#070D1A', shape: { radius: '0.5rem', card: 'outline', headingWeight: 600, headingSize: 2.25, eyebrow: 'mono', mono: MONO, alternate: false } });
+  const links = withSupplementNav(linksBase, sup.nav);
   const active = useActiveSection(['ai-top', ...links.map(([, id]) => id)]);
   const panel = 'rounded-xl border border-[#1E2B45] bg-[#0E1729]';
   const copy = (id: string, text: string) => { try { void navigator.clipboard?.writeText(text); } catch { /* clipboard unavailable */ } setCopied(id); setTimeout(() => setCopied(null), 1600); };
@@ -117,7 +121,7 @@ export const DataAILab: React.FC<PortfolioTemplateProps> = (props) => {
       )}
 
       {/* Contact */}
-      <BackgroundBlock d={d} id="ai-background" theme={{ text: '#FFFFFF', muted: '#64748B', border: '#1E2B45', accent: '#2DD4BF' }} show={{ education: false }} />
+      {sup.node}
 
       <section id="ai-contact" className="scroll-mt-16 mx-auto max-w-6xl px-5 pb-20 pt-10">
         <PfReveal className={`${panel} relative overflow-hidden p-8 text-center sm:p-12`}><Quote aria-hidden className="absolute -right-4 -top-4 h-32 w-32 text-[#2DD4BF]/5" /><h2 className="text-3xl font-semibold text-white sm:text-4xl">Interested in collaborating?</h2><p className="mx-auto mt-3 max-w-xl text-slate-400">{d.available ? d.availabilityLabel + '. ' : ''}I’m always glad to discuss research collaborations, applied projects and open datasets.</p><a href={mailto(d.email, `Collaboration with ${d.name}`)} className="mt-7 inline-flex items-center gap-2 rounded-md bg-[#2DD4BF] px-6 py-3 text-sm font-semibold text-[#042F2A] transition hover:bg-[#5EEAD4]"><Mail className="h-4 w-4" />{d.email || d.cta}</a><SocialRow socials={d.socials} className="mt-6 justify-center" showLabel itemClass="flex items-center gap-2 rounded-md border border-[#2A3B5E] px-3.5 py-2 text-[13px] text-slate-300 transition hover:border-[#2DD4BF] hover:text-[#2DD4BF]" /></PfReveal>

@@ -7,9 +7,11 @@ import { SportsTemplateLibrary } from '../templates/SportsTemplateLibrary';
 import GalleryAndVideoSection from '../media/GalleryAndVideoSection';
 import { AddButton, EntryCard, FieldShell, GalleryInput, ImageInput, Section, StepHeading, TextArea, TextField, inputCls } from '../portfolio-intake/ui';
 import {
-  CATEGORY_LABEL, MEDIA_KEYS, STAGE_FIELDS, STEPS, WEEKDAYS, blankStage, blankStageMatch, errKey, pruneBlank, validateAll,
+  CATEGORY_LABEL, MEDIA_KEYS, STAGE_FIELDS, STEPS, WEEKDAYS, blankStage, blankStageMatch, errKey, pruneBlank, validateAll, buildRequirements,
   type Entry, type FieldErrors, type FieldSpec, type IntakeForm, type ListKey, type OptionSource, type SectionSpec
 } from './model';
+import { sportsCoverage } from './coverage';
+import { CoverageSummary } from '../CoverageSummary';
 
 export interface StepCtx {
   form: IntakeForm;
@@ -243,8 +245,11 @@ const ReviewSection: React.FC<{ ctx: StepCtx }> = ({ ctx }) => {
   const shown = lists.filter((k) => clean.lists[k].length > 0);
   const hidden = lists.filter((k) => clean.lists[k].length === 0);
   const v = clean.v;
+  // Native vs generated sections for the selected design, from the same normaliser, adapter and section list the renderer uses.
+  const coverage = useMemo(() => { try { return sportsCoverage(buildRequirements(ctx.form, ctx.category)); } catch { return null; } }, [ctx.form, ctx.category]);
   return (
     <div className="space-y-6">
+      {coverage && <CoverageSummary templateName={ctx.form.template.templateName || 'This design'} native={coverage.native} injected={coverage.injected} />}
       {problems.length > 0 ? (
         <div role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 p-4">
           <p className="flex items-center gap-2 text-sm font-bold text-amber-900"><AlertTriangle className="h-4 w-4" />Fix these before creating the website</p>

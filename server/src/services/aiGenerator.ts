@@ -1,4 +1,5 @@
 import { isDemoStockThumbnail } from './googleDriveService.js';
+import { normalizeLayout, normalizeCustomSections } from './contentModel.js';
 import { usesNgoLibraryTemplate } from './ngoCatalog.js';
 import { usesEventLibraryTemplate } from './eventCatalog.js';
 import {
@@ -2564,6 +2565,9 @@ export function synthesizeWebsite(
     eventData,
     ngoData,
     portfolioData,
+    // Engine-independent content: kept across every (re)generation and carried into each revision and the published site.
+    contentLayout: normalizeLayout(reqs.contentLayout),
+    customSections: normalizeCustomSections(reqs.customSections),
     additionalBrandingImages: reqs.additionalBrandingImages || [],
     selectedTemplate: effectiveSelectedTemplate || reqs.selectedTemplate || (reqs.culturalData as any)?.selectedTemplate || (reqs.portfolioData as any)?.selectedTemplate
   };

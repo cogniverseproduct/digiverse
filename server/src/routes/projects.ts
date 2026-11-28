@@ -5,7 +5,7 @@ import type { SportsWebsiteData } from '../types/sports.js';
 import type { CulturalWebsiteData } from '../types/cultural.js';
 import type { EventWebsiteData, EventRSVPSubmission, EventCategory } from '../types/event.js';
 import type { NGOWebsiteData, NGOVolunteerApplication, NGODonationEnquiry } from '../types/ngo.js';
-import { authenticateToken, requireRole, recordAudit, AuthenticatedRequest } from '../middleware/auth.js';
+import { authenticateToken, requireRole, requireContentEditor, recordAudit, AuthenticatedRequest } from '../middleware/auth.js';
 import { canAccessTenant, guardProjectParam, organizationSlug, organizationUnavailableMessage } from '../middleware/projectAccess.js';
 import { synthesizeWebsite, regenerateSection, normalizeNGODataStrict, normalizeEventDataStrict } from '../services/aiGenerator.js';
 import { repository } from '../db/repository.js';
@@ -20,6 +20,10 @@ import { validatePortfolioFields } from '../services/portfolioCatalog.js';
 import { validateSportsFields } from '../services/sportsCatalog.js';
 import { validateCulturalFields } from '../services/culturalCatalog.js';
 import { usesRealMediaOnly } from '../services/mediaPolicy.js';
+import { commitContent, restoreRevision, nextVersionNumber } from '../services/contentCommit.js';
+import { usesTemplateLibrary, engineOf, ENGINE_DATA_KEY, sanitizeContentTree, mergeContent, changedKeys, normalizeLayout, normalizeCustomSections, PAYMENT_FIELD } from '../services/contentModel.js';
+import { syncProjectMedia } from '../services/projectMedia.js';
+import { buildCompletenessReport } from '../services/contentCompleteness.js';
 import { validateNgoFields, usesNgoLibraryTemplate } from '../services/ngoCatalog.js';
 import { validateEventFields, usesEventLibraryTemplate, isKnownEventCategory, isEventReqs } from '../services/eventCatalog.js';
 
@@ -160,91 +164,19 @@ router.put('/:id', authenticateToken, requireRole('ADMIN', 'SUPER_ADMIN'), async
   project.updatedAt = new Date().toISOString();
   await repository.saveProject(project);
 
-  // Re-sync the selected Images and Videos folders when folder settings change.
-  if (updates.googleDriveMediaFolders) {
-    try {
-      const syncResult = await syncGoogleDriveMediaFolders(
-        id,
-        mergedReqs.googleDriveMediaFolders || {},
-        mergedReqs.category || mergedReqs.organizationType
-      );
+  // Bring media records in line with the edited links (no duplicates; failed syncs keep the previous items).
+  const media = await syncProjectMedia(id, mergedReqs, {
+    driveFolders: Boolean(updates.googleDriveMediaFolders),
+    galleryUrl: Boolean(updates.googleDriveGalleryUrl && updates.googleDriveGalleryUrl.trim()),
+    driveVideos: Boolean((updates.googleDriveVideoUrl && updates.googleDriveVideoUrl.trim()) || Array.isArray(updates.googleDriveVideoUrls)),
+    youtube: Array.isArray(updates.youtubePlaylistUrls) || Array.isArray(updates.youtubeUrls),
+  });
+  if (media.errors.length) console.error('[Media sync on requirements update]:', media.errors.join(' | '));
 
-      for (const source of syncResult.sources) {
-        await repository.saveMediaSource(source);
-      }
-      for (const item of syncResult.discoveredItems) {
-        await repository.saveDriveMediaItem(item);
-      }
-    } catch (err) {
-      console.error('[Drive Folder Sync on Requirements Update Error]:', err);
-    }
-  }
-
-  // Sync dedicated Google Drive gallery folder link if provided
-  if (updates.googleDriveGalleryUrl && updates.googleDriveGalleryUrl.trim()) {
-    try {
-      const syncResult = await syncGoogleDriveMedia(
-        id,
-        updates.googleDriveGalleryUrl,
-        mergedReqs.category || mergedReqs.organizationType,
-        !usesRealMediaOnly(mergedReqs)
-      );
-      await repository.saveMediaSource(syncResult.source);
-      for (const item of syncResult.discoveredItems) {
-        await repository.saveDriveMediaItem(item);
-      }
-    } catch (err) {
-      console.error('[Drive Gallery URL Sync Error]:', err);
-    }
-  }
-
-  // Register dedicated Google Drive video file link(s) if provided
-  if (updates.googleDriveVideoUrl && updates.googleDriveVideoUrl.trim()) {
-    try {
-      await registerGoogleDriveVideoLink(id, updates.googleDriveVideoUrl, undefined, !usesRealMediaOnly(mergedReqs));
-    } catch (err) {
-      console.error('[Drive Video URL Register Error]:', err);
-    }
-  }
-  if (Array.isArray(updates.googleDriveVideoUrls)) {
-    for (const vUrl of updates.googleDriveVideoUrls) {
-      if (vUrl && vUrl.trim()) {
-        await registerGoogleDriveVideoLink(id, vUrl, undefined, !usesRealMediaOnly(mergedReqs));
-      }
-    }
-  }
-
-  // Register YouTube Playlist URLs if provided
-  if (Array.isArray(updates.youtubePlaylistUrls)) {
-    const existingVideos = await repository.getYouTubeVideosByProject(id);
-    for (let i = 0; i < updates.youtubePlaylistUrls.length; i++) {
-      const url = updates.youtubePlaylistUrls[i];
-      if (url && url.trim()) {
-        const parsed = parseYouTubeUrl(url, undefined, mergedReqs.organizationType);
-        if (parsed.isValid) {
-          await repository.saveYouTubeVideo({
-            id: `yt_pl_${Date.now()}_${i + 1}`,
-            projectId: id,
-            videoId: parsed.identifier,
-            originalUrl: url.trim(),
-            embedUrl: parsed.embedUrl,
-            title: parsed.defaultTitle,
-            thumbnailUrl: storableThumbnail(parsed.thumbnailUrl, usesRealMediaOnly(mergedReqs)),
-            category: 'Playlist',
-            displayOrder: existingVideos.length + i + 1,
-            isPublished: true,
-            videoType: 'playlist',
-            createdAt: new Date().toISOString()
-          });
-        }
-      }
-    }
-  }
-
-  await recordAudit(req, 'UPDATE_PROJECT_REQUIREMENTS', 'projects', id, {
+  await commitContent(req, project, { action: 'UPDATE_PROJECT_REQUIREMENTS', note: 'Requirements updated', details: {
     orgName: mergedReqs.organizationName,
     driveFoldersUpdated: Boolean(updates.googleDriveMediaFolders)
-  });
+  } });
 
   res.json({ project });
 });
@@ -535,10 +467,7 @@ router.post('/:id/generate', authenticateToken, requireRole('ADMIN', 'SUPER_ADMI
   project.updatedAt = new Date().toISOString();
 
   // Create initial or sequential revision snapshot.
-  const existingRevs = await repository.listRevisionsByProject(id);
-  const versionNumber = existingRevs.length > 0
-    ? Math.max(...existingRevs.map(r => r.versionNumber)) + 1
-    : 1;
+  const versionNumber = await nextVersionNumber(id);
 
   const revId = `rev_${Date.now()}_v${versionNumber}`;
   const newRev: ProjectRevision = {
@@ -552,7 +481,9 @@ router.post('/:id/generate', authenticateToken, requireRole('ADMIN', 'SUPER_ADMI
     changelogNotes: versionNumber === 1
       ? 'Initial AI-generated website synthesis'
       : 'Full website re-synthesis via AI Generator',
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    requirements: JSON.parse(JSON.stringify(project.requirements)),
+    kind: 'generate'
   };
   await repository.createRevision(newRev);
   project.activeRevisionId = revId;
@@ -570,8 +501,151 @@ router.post('/:id/generate', authenticateToken, requireRole('ADMIN', 'SUPER_ADMI
   });
 });
 
+/**
+ * Requirement fields the Content Manager may edit besides the engine data. Identity fields that drive the tenant (organisation
+ * name, category, template) are not editable here: the name has its own ownership checks and the template is changed through
+ * the Studio's "Change template" flow.
+ */
+const CONTENT_REQUIREMENT_FIELDS = [
+  'contactPerson', 'contactEmail', 'contactPhone', 'address', 'tagline', 'aboutText',
+  'logoUrl', 'coverImageUrl', 'additionalBrandingImages', 'primaryColor', 'accentColor', 'socialLinks',
+  'googleDriveGalleryUrl', 'googleDriveVideoUrl', 'googleDriveVideoUrls', 'youtubeUrls', 'youtubePlaylistUrls', 'googleDriveMediaFolders',
+] as const;
+
+/** Fields of an engine's data the server owns (visitor submissions); a content edit can never overwrite or erase them. */
+const SERVER_OWNED: Record<string, string[]> = {
+  eventData: ['rsvpSubmissions'],
+  ngoData: ['volunteerSubmissions', 'donationEnquiries'],
+};
+
+/** Strict normalisers drop fields they do not know; keep them in the requirements (reported as unsupported, never published). */
+function keepUnknown(raw: Record<string, unknown>, strict: object): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...(strict as Record<string, unknown>) };
+  for (const [k, v] of Object.entries(raw)) if (!(k in out) && !PAYMENT_FIELD.test(k)) out[k] = v;
+  return out;
+}
+
+/**
+ * PATCH /api/projects/:id/content - Content Manager save (tenant Admin for their own organisations, Super Admin for all).
+ *
+ * Body (every part optional): { engineData, requirements, contentLayout, customSections }.
+ * Merges into the stored requirements (a key that is not sent is never dropped; arrays and values that are sent replace),
+ * applies the engine's strict normaliser for template-library projects while keeping unknown fields in the requirements
+ * (reported as unsupported, never published), syncs changed media links, regenerates the website with the same selected
+ * template, and records the change as the active revision (so preview links and publishing use it).
+ */
+router.patch('/:id/content', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const id = String(req.params.id);
+  const project = await repository.getProjectById(id);
+  if (!project) {
+    res.status(404).json({ error: 'Project not found.' });
+    return;
+  }
+  if (!project.generatedWebsite) {
+    res.status(400).json({ error: 'Generate the website before editing its content.' });
+    return;
+  }
+  const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+  const reqs = project.requirements;
+  const bag = reqs as unknown as Record<string, unknown>;
+  const engine = engineOf(reqs);
+  const library = usesTemplateLibrary(reqs);
+  const changed: string[] = [];
+
+  if (body.engineData !== undefined) {
+    if (engine === 'generic') {
+      res.status(400).json({ error: 'This website type has no structured content data; edit its requirements instead.' });
+      return;
+    }
+    const key = ENGINE_DATA_KEY[engine];
+    const clean = sanitizeContentTree(body.engineData, { dropPayment: library && (engine === 'ngo' || engine === 'event') });
+    if (!clean || typeof clean !== 'object' || Array.isArray(clean)) {
+      res.status(400).json({ error: 'engineData must be an object.' });
+      return;
+    }
+    const existing = (bag[key] || {}) as Record<string, unknown>;
+    const merged = mergeContent(existing, clean) as Record<string, unknown>;
+    for (const f of SERVER_OWNED[key] || []) merged[f] = existing[f];
+    let stored: Record<string, unknown> = merged;
+    if (engine === 'event' && library) {
+      const category = (merged.category as string) || reqs.eventCategory;
+      if (!isKnownEventCategory(category)) {
+        res.status(400).json({ error: `Unknown event category "${String(category)}".` });
+        return;
+      }
+      stored = { ...keepUnknown(merged, normalizeEventDataStrict(merged, reqs, category as EventCategory)), rsvpSubmissions: existing.rsvpSubmissions || [] };
+    } else if (engine === 'ngo' && library) {
+      const archetype = (merged.archetype as string) || reqs.ngoArchetype || 'grassroots_ngo';
+      stored = keepUnknown(merged, normalizeNGODataStrict(merged, reqs, archetype as NGOWebsiteData['archetype']));
+    }
+    // Report what the editor changed (normaliser-derived keys such as availability flags are not edits).
+    changed.push(...changedKeys(existing, stored).filter((k) => k in clean && !(SERVER_OWNED[key] || []).includes(k)).map((k) => `${engine}.${k}`));
+    bag[key] = stored;
+  }
+
+  const media = { driveFolders: false, galleryUrl: false, driveVideos: false, youtube: false };
+  if (body.requirements !== undefined) {
+    if (!body.requirements || typeof body.requirements !== 'object' || Array.isArray(body.requirements)) {
+      res.status(400).json({ error: 'requirements must be an object.' });
+      return;
+    }
+    const incoming = body.requirements as Record<string, unknown>;
+    const notEditable = Object.keys(incoming).filter((k) => !(CONTENT_REQUIREMENT_FIELDS as readonly string[]).includes(k));
+    if (notEditable.length) {
+      res.status(400).json({ error: `These requirement fields cannot be edited here: ${notEditable.join(', ')}.` });
+      return;
+    }
+    const clean = sanitizeContentTree(incoming) as Record<string, unknown>;
+    if (typeof clean.contactEmail === 'string' && clean.contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.contactEmail)) {
+      res.status(400).json({ error: 'Contact email is not a valid address.' });
+      return;
+    }
+    const before = JSON.parse(JSON.stringify(reqs)) as Record<string, unknown>;
+    for (const [k, v] of Object.entries(clean)) bag[k] = mergeContent(bag[k], v);
+    const touched = changedKeys(before, reqs).filter((k) => k in clean);
+    changed.push(...touched);
+    media.driveFolders = touched.includes('googleDriveMediaFolders');
+    media.galleryUrl = touched.includes('googleDriveGalleryUrl');
+    media.driveVideos = touched.includes('googleDriveVideoUrl') || touched.includes('googleDriveVideoUrls');
+    media.youtube = touched.includes('youtubeUrls') || touched.includes('youtubePlaylistUrls');
+  }
+
+  if (body.contentLayout !== undefined) {
+    const next = normalizeLayout(body.contentLayout);
+    if (JSON.stringify(next) !== JSON.stringify(normalizeLayout(reqs.contentLayout))) changed.push('contentLayout');
+    reqs.contentLayout = next;
+  }
+  if (body.customSections !== undefined) {
+    const next = normalizeCustomSections(body.customSections);
+    if (JSON.stringify(next) !== JSON.stringify(normalizeCustomSections(reqs.customSections))) changed.push('customSections');
+    reqs.customSections = next;
+  }
+
+  const mediaOutcome = await syncProjectMedia(id, reqs, media);
+
+  // Regenerate from the stored requirements and media with the same selected template, keeping the Studio's design choices.
+  const previous = project.generatedWebsite;
+  const driveItems = await repository.getDriveMediaByProject(id);
+  const youtubeVideos = await repository.getYouTubeVideosByProject(id);
+  const regenerated = synthesizeWebsite(reqs, driveItems, youtubeVideos);
+  for (const k of ['themeAccent', 'layoutPreset', 'fontFamily'] as const) {
+    if (previous[k] !== undefined) (regenerated as unknown as Record<string, unknown>)[k] = previous[k];
+  }
+  if (!regenerated.selectedTemplate && previous.selectedTemplate) regenerated.selectedTemplate = previous.selectedTemplate;
+  project.generatedWebsite = regenerated;
+
+  const revision = await commitContent(req, project, {
+    action: 'UPDATE_CONTENT',
+    note: 'Content edited in the Content Manager',
+    changedGroups: changed,
+    details: { engine, mediaErrors: mediaOutcome.errors },
+  });
+
+  res.json({ project, changed, revisionId: revision?.id, mediaErrors: mediaOutcome.errors });
+});
+
 // PATCH /api/projects/:id/customize - Update design customization (ADMIN only)
-router.patch('/:id/customize', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.patch('/:id/customize', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const project = await repository.getProjectById(id);
   if (!project) {
@@ -649,15 +723,13 @@ router.patch('/:id/customize', authenticateToken, requireRole('ADMIN'), async (r
   }
 
   project.updatedAt = new Date().toISOString();
-  await repository.saveProject(project);
-
-  await recordAudit(req, 'CUSTOMIZE_WEBSITE', 'projects', id, { themeAccent, layoutPreset, sportsDataUpdated: Boolean(sportsData), culturalBrandUpdated: culturalBrandApplied });
+  await commitContent(req, project, { action: 'CUSTOMIZE_WEBSITE', note: 'Design customised', details: { themeAccent, layoutPreset, sportsDataUpdated: Boolean(sportsData), culturalBrandUpdated: culturalBrandApplied } });
 
   res.json({ project });
 });
 
 // PATCH /api/projects/:id/sports-data - Dedicated sports data management (ADMIN only)
-router.patch('/:id/sports-data', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.patch('/:id/sports-data', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const project = await repository.getProjectById(id);
   if (!project) {
@@ -722,13 +794,11 @@ router.patch('/:id/sports-data', authenticateToken, requireRole('ADMIN'), async 
     project.generatedWebsite.sportsData = sanitizedSportsData;
   }
   project.updatedAt = new Date().toISOString();
-  await repository.saveProject(project);
-
-  await recordAudit(req, 'UPDATE_SPORTS_DATA', 'projects', id, {
+  await commitContent(req, project, { action: 'UPDATE_SPORTS_DATA', note: 'Sports content edited', details: {
     teamsCount: sanitizedSportsData.teams.length,
     playersCount: sanitizedSportsData.players.length,
     fixturesCount: sanitizedSportsData.fixtures.length
-  });
+  } });
 
   res.json({
     message: 'Sports data updated successfully.',
@@ -738,7 +808,7 @@ router.patch('/:id/sports-data', authenticateToken, requireRole('ADMIN'), async 
 });
 
 // PATCH /api/projects/:id/cultural-data - Update and persist cultural domain data (ADMIN only)
-router.patch('/:id/cultural-data', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.patch('/:id/cultural-data', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const project = await repository.getProjectById(id);
   if (!project) {
@@ -829,14 +899,12 @@ router.patch('/:id/cultural-data', authenticateToken, requireRole('ADMIN'), asyn
     project.generatedWebsite.culturalData = sanitizedCulturalData;
   }
   project.updatedAt = new Date().toISOString();
-  await repository.saveProject(project);
-
-  await recordAudit(req, 'UPDATE_CULTURAL_DATA', 'projects', id, {
+  await commitContent(req, project, { action: 'UPDATE_CULTURAL_DATA', note: 'Cultural content edited', details: {
     leadershipCount: sanitizedCulturalData.leadership.length,
     activitiesCount: sanitizedCulturalData.activities.length,
     eventsCount: sanitizedCulturalData.events.length,
     hasPujaSchedule: Boolean(sanitizedCulturalData.pujaSchedule?.length)
-  });
+  } });
 
   res.json({
     message: 'Cultural data updated successfully.',
@@ -846,7 +914,7 @@ router.patch('/:id/cultural-data', authenticateToken, requireRole('ADMIN'), asyn
 });
 
 // PATCH /api/projects/:id/event-data - Update and persist event domain data (ADMIN only)
-router.patch('/:id/event-data', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.patch('/:id/event-data', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const project = await repository.getProjectById(id);
   if (!project) {
@@ -875,11 +943,10 @@ router.patch('/:id/event-data', authenticateToken, requireRole('ADMIN'), async (
     project.requirements.eventData = strict;
     if (project.generatedWebsite) project.generatedWebsite.eventData = strict;
     project.updatedAt = new Date().toISOString();
-    await repository.saveProject(project);
-    await recordAudit(req, 'UPDATE_EVENT_DATA', 'projects', id, {
+    await commitContent(req, project, { action: 'UPDATE_EVENT_DATA', note: 'Event content edited', details: {
       category: strict.category, speakersCount: strict.speakers.length, sessionsCount: strict.sessions.length,
       ticketsCount: strict.tickets.length, sponsorsCount: strict.sponsors.length
-    });
+    } });
     res.json({ message: 'Event data updated successfully.', project, eventData: strict });
     return;
   }
@@ -978,15 +1045,13 @@ router.patch('/:id/event-data', authenticateToken, requireRole('ADMIN'), async (
     project.generatedWebsite.eventData = sanitizedEventData;
   }
   project.updatedAt = new Date().toISOString();
-  await repository.saveProject(project);
-
-  await recordAudit(req, 'UPDATE_EVENT_DATA', 'projects', id, {
+  await commitContent(req, project, { action: 'UPDATE_EVENT_DATA', note: 'Event content edited', details: {
     category: sanitizedEventData.category,
     speakersCount: sanitizedEventData.speakers.length,
     sessionsCount: sanitizedEventData.sessions.length,
     ticketsCount: sanitizedEventData.tickets.length,
     sponsorsCount: sanitizedEventData.sponsors.length
-  });
+  } });
 
   res.json({
     message: 'Event data updated successfully.',
@@ -1077,7 +1142,7 @@ router.post('/:id/rsvp', async (req: any, res: Response): Promise<void> => {
 });
 
 // PATCH /api/projects/:id/ngo-data - Update and persist Social & NGO domain data (ADMIN only)
-router.patch('/:id/ngo-data', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.patch('/:id/ngo-data', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const project = await repository.getProjectById(id);
   if (!project) {
@@ -1108,8 +1173,7 @@ router.patch('/:id/ngo-data', authenticateToken, requireRole('ADMIN'), async (re
     project.requirements.ngoData = strictData;
     if (project.generatedWebsite) project.generatedWebsite.ngoData = strictData;
     project.updatedAt = new Date().toISOString();
-    await repository.saveProject(project);
-    await recordAudit(req, 'UPDATE_NGO_DATA', 'projects', id, { archetype: strictData.archetype, programsCount: strictData.programs.length, library: true });
+    await commitContent(req, project, { action: 'UPDATE_NGO_DATA', note: 'Social & NGO content edited', details: { archetype: strictData.archetype, programsCount: strictData.programs.length, library: true } });
     res.json({ message: 'Social & NGO data updated successfully.', project, ngoData: strictData });
     return;
   }
@@ -1210,15 +1274,13 @@ router.patch('/:id/ngo-data', authenticateToken, requireRole('ADMIN'), async (re
     project.generatedWebsite.ngoData = sanitizedNGOData;
   }
   project.updatedAt = new Date().toISOString();
-  await repository.saveProject(project);
-
-  await recordAudit(req, 'UPDATE_NGO_DATA', 'projects', id, {
+  await commitContent(req, project, { action: 'UPDATE_NGO_DATA', note: 'Social & NGO content edited', details: {
     archetype: sanitizedNGOData.archetype,
     programsCount: sanitizedNGOData.programs.length,
     impactStatsCount: sanitizedNGOData.impactStats.length,
     campaignsCount: sanitizedNGOData.campaigns.length,
     reportsCount: sanitizedNGOData.reports.length
-  });
+  } });
 
   res.json({
     message: 'Social & NGO data updated successfully.',
@@ -1286,7 +1348,7 @@ router.post('/:id/donation-enquiry', (_req: any, res: Response): void => {
 });
 
 // POST /api/projects/:id/regenerate-section - AI-assisted section re-generation (ADMIN only)
-router.post('/:id/regenerate-section', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.post('/:id/regenerate-section', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const project = await repository.getProjectById(id);
   if (!project) {
@@ -1303,6 +1365,11 @@ router.post('/:id/regenerate-section', authenticateToken, requireRole('ADMIN'), 
     res.status(400).json({ error: 'Section identifier is required.' });
     return;
   }
+  // Template-library sites render only what the client supplied; AI section regeneration would invent content for them.
+  if (usesTemplateLibrary(project.requirements)) {
+    res.status(400).json({ error: 'Section regeneration is not available for template-library websites. Edit the content in the Content Manager instead.' });
+    return;
+  }
 
   const category = project.requirements.category || project.requirements.organizationType || 'cultural';
   const isBengali = project.requirements.websiteLanguage === 'bengali' ||
@@ -1317,9 +1384,7 @@ router.post('/:id/regenerate-section', authenticateToken, requireRole('ADMIN'), 
     ...partial
   };
   project.updatedAt = new Date().toISOString();
-  await repository.saveProject(project);
-
-  await recordAudit(req, 'REGENERATE_SECTION', 'projects', id, { section });
+  await commitContent(req, project, { action: 'REGENERATE_SECTION', note: 'Section regenerated', details: { section } });
 
   res.json({
     message: `Section '${section}' regenerated successfully.`,
@@ -1342,7 +1407,7 @@ router.get('/:id/variations', authenticateToken, async (req: AuthenticatedReques
 });
 
 // POST /api/projects/:id/variations - Generate a new design variation (ADMIN only)
-router.post('/:id/variations', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.post('/:id/variations', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const project = await repository.getProjectById(id);
   if (!project) {
@@ -1351,8 +1416,7 @@ router.post('/:id/variations', authenticateToken, requireRole('ADMIN'), async (r
   }
 
   const { variationLabel, label: legacyLabel, layoutPreset, themeAccent, changelogNotes } = req.body;
-  const existing = await repository.listRevisionsByProject(id);
-  const versionNumber = existing.length + 1;
+  const versionNumber = await nextVersionNumber(id);
   const label = variationLabel || legacyLabel || `Design V${versionNumber} - ${layoutPreset || 'Alternative'}`;
 
   // Synthesize website variation.
@@ -1376,7 +1440,9 @@ router.post('/:id/variations', authenticateToken, requireRole('ADMIN'), async (r
     isApproved: false,
     createdByAdminId: req.user!.id,
     changelogNotes: changelogNotes || 'Generated via Design Studio',
-    createdAt: now
+    createdAt: now,
+    requirements: JSON.parse(JSON.stringify(project.requirements)),
+    kind: 'variation'
   };
 
   await repository.createRevision(newRev);
@@ -1394,7 +1460,7 @@ router.post('/:id/variations', authenticateToken, requireRole('ADMIN'), async (r
 });
 
 // POST /api/projects/:id/variations/:revisionId/activate - Switch active design variation (ADMIN only)
-router.post('/:id/variations/:revisionId/activate', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.post('/:id/variations/:revisionId/activate', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const revisionId = String(req.params.revisionId);
 
@@ -1410,13 +1476,14 @@ router.post('/:id/variations/:revisionId/activate', authenticateToken, requireRo
     return;
   }
 
-  project.generatedWebsite = revision.websiteData;
+  const { requirementsRestored } = restoreRevision(project, revision);
   project.activeRevisionId = revision.id;
   project.updatedAt = new Date().toISOString();
   await repository.saveProject(project);
 
   await recordAudit(req, 'ACTIVATE_DESIGN_VARIATION', 'projects', id, {
     revisionId,
+    requirementsRestored,
     variationLabel: revision.variationLabel
   });
 
@@ -1428,7 +1495,20 @@ router.post('/:id/variations/:revisionId/activate', authenticateToken, requireRo
 });
 
 // GET /api/projects/:id/revisions - List all revisions with active and approved markers (ADMIN only)
-router.get('/:id/revisions', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+/**
+ * GET /api/projects/:id/completeness - what the client submitted versus what the website carries: persisted, partially
+ * invalid, kept-but-unsupported, hidden by configuration, and media still pending or failing. (Tenant Admin / Super Admin.)
+ */
+router.get('/:id/completeness', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  const project = await repository.getProjectById(String(req.params.id));
+  if (!project) {
+    res.status(404).json({ error: 'Project not found.' });
+    return;
+  }
+  res.json({ report: await buildCompletenessReport(project) });
+});
+
+router.get('/:id/revisions', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const project = await repository.getProjectById(id);
   if (!project) {
@@ -1453,7 +1533,7 @@ router.get('/:id/revisions', authenticateToken, requireRole('ADMIN'), async (req
 });
 
 // GET /api/projects/:id/revisions/compare - Compare two revisions (ADMIN only)
-router.get('/:id/revisions/compare', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.get('/:id/revisions/compare', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const project = await repository.getProjectById(id);
   if (!project) {
@@ -1486,7 +1566,7 @@ router.get('/:id/revisions/compare', authenticateToken, requireRole('ADMIN'), as
 });
 
 // GET /api/projects/:id/revisions/approved - Get approved revision & status (ADMIN only)
-router.get('/:id/revisions/approved', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.get('/:id/revisions/approved', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const project = await repository.getProjectById(id);
   if (!project) {
@@ -1508,7 +1588,7 @@ router.get('/:id/revisions/approved', authenticateToken, requireRole('ADMIN'), a
 });
 
 // GET /api/projects/:id/revisions/:revisionId - Get specific revision snapshot (ADMIN only)
-router.get('/:id/revisions/:revisionId', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.get('/:id/revisions/:revisionId', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const revisionId = String(req.params.revisionId);
 
@@ -1534,7 +1614,7 @@ router.get('/:id/revisions/:revisionId', authenticateToken, requireRole('ADMIN')
 });
 
 // POST /api/projects/:id/revisions/:revisionId/rollback - Rollback active website to earlier revision (ADMIN only)
-router.post('/:id/revisions/:revisionId/rollback', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.post('/:id/revisions/:revisionId/rollback', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const revisionId = String(req.params.revisionId);
 
@@ -1557,8 +1637,8 @@ router.post('/:id/revisions/:revisionId/rollback', authenticateToken, requireRol
 
   const previousRevisionId = project.activeRevisionId;
 
-  // Rollback active design state.
-  project.generatedWebsite = targetRevision.websiteData;
+  // Rollback: the generated website, and the client content too when the revision carries a snapshot (schema v6+).
+  const { requirementsRestored } = restoreRevision(project, targetRevision);
   project.activeRevisionId = targetRevision.id;
 
   // Protected approved status behavior:
@@ -1578,19 +1658,21 @@ router.post('/:id/revisions/:revisionId/rollback', authenticateToken, requireRol
     fromRevisionId: previousRevisionId,
     toRevisionId: targetRevision.id,
     toVersionNumber: targetRevision.versionNumber,
-    toVariationLabel: targetRevision.variationLabel
+    toVariationLabel: targetRevision.variationLabel,
+    requirementsRestored
   });
 
   res.json({
     success: true,
     message: `Successfully rolled back active design to '${targetRevision.variationLabel}' (Version ${targetRevision.versionNumber}).`,
     activeRevisionId: targetRevision.id,
+    requirementsRestored,
     project
   });
 });
 
 // PATCH /api/projects/:id/revisions/:revisionId - Update revision changelog notes or label (ADMIN only)
-router.patch('/:id/revisions/:revisionId', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.patch('/:id/revisions/:revisionId', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const revisionId = String(req.params.revisionId);
 
@@ -1627,7 +1709,7 @@ router.patch('/:id/revisions/:revisionId', authenticateToken, requireRole('ADMIN
 });
 
 // POST /api/projects/:id/preview-tokens - Generate client preview token (ADMIN only)
-router.post('/:id/preview-tokens', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.post('/:id/preview-tokens', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const project = await repository.getProjectById(id);
   if (!project) {
@@ -1676,7 +1758,7 @@ router.post('/:id/preview-tokens', authenticateToken, requireRole('ADMIN'), asyn
 });
 
 // GET /api/projects/:id/preview-tokens - List all preview tokens for a project (ADMIN only)
-router.get('/:id/preview-tokens', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.get('/:id/preview-tokens', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const project = await repository.getProjectById(id);
   if (!project) {
@@ -1689,7 +1771,7 @@ router.get('/:id/preview-tokens', authenticateToken, requireRole('ADMIN'), async
 });
 
 // POST /api/projects/:id/preview-tokens/:tokenId/revoke - Revoke a preview token (ADMIN only)
-router.post('/:id/preview-tokens/:tokenId/revoke', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.post('/:id/preview-tokens/:tokenId/revoke', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const tokenId = String(req.params.tokenId);
 
@@ -1711,7 +1793,7 @@ router.post('/:id/preview-tokens/:tokenId/revoke', authenticateToken, requireRol
 });
 
 // GET /api/projects/:id/feedback - List all client feedback for a project (ADMIN only)
-router.get('/:id/feedback', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.get('/:id/feedback', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const project = await repository.getProjectById(id);
   if (!project) {
@@ -1724,7 +1806,7 @@ router.get('/:id/feedback', authenticateToken, requireRole('ADMIN'), async (req:
 });
 
 // PATCH /api/projects/:id/feedback/:feedbackId/resolve - Resolve / unresolve a feedback item (ADMIN only)
-router.patch('/:id/feedback/:feedbackId/resolve', authenticateToken, requireRole('ADMIN'), async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+router.patch('/:id/feedback/:feedbackId/resolve', authenticateToken, requireContentEditor, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
   const feedbackId = String(req.params.feedbackId);
 

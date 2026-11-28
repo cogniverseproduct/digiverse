@@ -166,7 +166,7 @@ describe('Phase 2: Authentication, Strict Two-Role Architecture & RBAC Security'
     assert.strictEqual(deactLoginRes.status, 403);
   });
 
-  test('Admin can invoke website generation; day-to-day design editing is closed to the Super Admin', async () => {
+  test('Admin can invoke website generation; the Super Admin can also edit any tenant’s content, audited as themselves', async () => {
     const login = async (email: string, password: string) => (await (await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password })
     })).json()).token as string;
@@ -184,15 +184,23 @@ describe('Phase 2: Authentication, Strict Two-Role Architecture & RBAC Security'
     const adminGenRes = await fetch(`${baseUrl}/api/projects/${project.id}/generate`, { method: 'POST', headers: { Authorization: `Bearer ${adminToken}` } });
     assert.strictEqual(adminGenRes.status, 200);
 
-    // Design customization is an Admin-only operation: the Super Admin is refused with 403.
+    // Content management (owner decision 2026-11-27): the tenant's Admin edits their own content, and the Super Admin can
+    // review and edit any tenant's content without impersonating. Authorisation is enforced on the server.
     const superEditRes = await fetch(`${baseUrl}/api/projects/${project.id}/customize`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
-      body: JSON.stringify({ heroHeadline: 'Not allowed' })
+      body: JSON.stringify({ heroHeadline: 'Edited by the Super Admin' })
     });
-    assert.strictEqual(superEditRes.status, 403);
+    assert.strictEqual(superEditRes.status, 200);
     const superEditData = await superEditRes.json();
-    assert.ok(superEditData.error.includes("Role 'SUPER_ADMIN' lacks sufficient privileges"));
+    assert.strictEqual(superEditData.project.generatedWebsite.heroHeadline, 'Edited by the Super Admin');
+
+    // The audit log records the acting user (the Super Admin), not the tenant's Admin.
+    const db = getDatabase();
+    const audit = db.prepare(
+      "SELECT user_role, user_email FROM audit_logs WHERE action = 'CUSTOMIZE_WEBSITE' AND resource_id = ? ORDER BY created_at DESC LIMIT 1").get(project.id) as { user_role: string; user_email: string } | undefined;
+    assert.strictEqual(audit?.user_role, 'SUPER_ADMIN');
+    assert.strictEqual(audit?.user_email, 'superadmin@digiverse.internal');
   });
 
   test('Unauthenticated request to protected endpoints is rejected with 401', async () => {

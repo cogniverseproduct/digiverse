@@ -629,10 +629,11 @@ describe('Digiverse Social & NGO Website Engine — Master Verification Suite', 
   });
 
   // TEST 6: Library-template projects collect and publish no payment details (replaces the old bank/UPI fixture check)
-  test('6. Library-template NGO data never carries bank, UPI, tiers or tax claims, even if the request supplies them', () => {
+  // A current design and a retired first-library id (stored projects keep it) are both library templates.
+  for (const [templateId, templateName] of [['village-voices', 'Village Voices'], ['grassroots-folder-tabs', 'Folder Tabs (retired)']]) test(`6. Library-template NGO data (${templateId}) never carries bank, UPI, tiers or tax claims, even if the request supplies them`, () => {
     const reqs = {
       organizationName: 'Riverbend Community Trust', category: 'ngo_social',
-      selectedTemplate: { templateId: 'grassroots-folder-tabs', templateName: 'Folder Tabs' }
+      selectedTemplate: { templateId, templateName }
     } as unknown as ClientRequirements;
     const raw = {
       profile: { name: 'Riverbend Community Trust', taxExemptionNotice: 'Section 80G', fcraRegistrationNumber: 'X' },

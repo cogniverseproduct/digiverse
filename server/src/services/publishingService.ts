@@ -7,6 +7,7 @@
  * design revision, quotations, payments or any billing status.
  */
 
+import { buildCompletenessReport } from './contentCompleteness.js';
 import { repository } from '../db/repository.js';
 import {
   publishedSiteRepository,
@@ -165,10 +166,22 @@ export const publishingService = {
 
     const existing = await publishedSiteRepository.getByProjectId(projectId);
 
+    // Content completeness is advisory: it never blocks publishing, but the Admin sees it before going live.
+    let content: PublishingPreflightResult['content'];
+    if (hasGeneratedWebsite) {
+      try {
+        const report = await buildCompletenessReport(project);
+        content = { status: report.status, problems: report.problems, warnings: report.warnings };
+      } catch (error) {
+        console.error('[Preflight content check]:', error);
+      }
+    }
+
     return {
       isReadyToPublish: blockers.length === 0,
       checks: { hasGeneratedWebsite, hasValidRouting, isSlugAvailable },
       blockers,
+      content,
       siteSlug,
       siteUrl: siteSlug
         ? buildSiteUrl(

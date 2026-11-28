@@ -3,14 +3,15 @@ import type {
   NGOFAQItem, NGOImpactStat, NGOMediaItem, NGOPerson, NGOProgram, NGOStory, NGOUpdateItem, NGOVolunteerOpportunity, NGOWebsiteData
 } from '../../../types/ngo';
 import type { NgoArchetypeId } from '../../../templates/ngo/ids';
+import { CUSTOM_SECTION_FIELDS, CUSTOM_SECTION_TITLE, CUSTOM_SECTION_HINT, customItemLabel, entriesToCustomSections } from '../wizard/customSectionsIntake';
 
 /* ------------------------------------------------------------------ form shape */
 
 /** One card in a repeatable list. Every value is text (or a list of text) so drafts round-trip and validation is uniform. */
 export interface Entry { id: string; [key: string]: string | string[] | Entry[] }
 
-export type ListKey = 'programs' | 'stats' | 'leadership' | 'gallery' | 'roles' | 'updates' | 'stories' | 'faqs';
-const LIST_KEYS: ListKey[] = ['programs', 'stats', 'leadership', 'gallery', 'roles', 'updates', 'stories', 'faqs'];
+export type ListKey = 'programs' | 'stats' | 'leadership' | 'gallery' | 'roles' | 'updates' | 'stories' | 'faqs' | 'custom';
+const LIST_KEYS: ListKey[] = ['programs', 'stats', 'leadership', 'gallery', 'roles', 'updates', 'stories', 'faqs', 'custom'];
 
 export interface IntakeForm {
   v: Record<string, string>;
@@ -187,7 +188,7 @@ export const STEPS: StepSpec[] = [
       ] }
     ]
   },
-  { id: 'review', title: 'Review and create', subtitle: 'Check what will appear, then create the website.', sections: [{ kind: 'review' }] }
+  { id: 'review', title: 'Review and create', subtitle: 'Check what will appear, then create the website.', sections: [{ kind: 'list', list: 'custom', title: CUSTOM_SECTION_TITLE, hint: CUSTOM_SECTION_HINT, addLabel: 'Add a section', itemLabel: customItemLabel, fields: CUSTOM_SECTION_FIELDS, blank: () => ({ id: newId('custom'), title: '', body: '', images: '', links: '' }) }, { kind: 'review' }] }
 ];
 
 /* ------------------------------------------------------------------ blanks and pruning */
@@ -268,7 +269,7 @@ const opt = (s: string) => (s ? s : undefined);
  * Turns the form into the project's requirements. Only what the organisation typed is carried over: no registration numbers, no bank
  * or UPI details, no donation tiers and no placeholder people or figures are created, and a blank list stays blank.
  */
-export function buildRequirements(input: IntakeForm, archetype: NgoArchetypeId): ClientRequirements {
+function buildBaseRequirements(input: IntakeForm, archetype: NgoArchetypeId): ClientRequirements {
   const f = pruneBlank(input);
   const v = f.v; const L = f.lists;
   const name = str(v.name);
@@ -380,3 +381,10 @@ export function mergeDraft(base: IntakeForm, saved: IntakeForm): IntakeForm {
 
 /** Does the form hold anything the Admin typed? Used to decide whether a draft is worth keeping. */
 export const hasContent = (f: IntakeForm) => Object.values(f.v).some(Boolean) || LIST_KEYS.some((k) => (f.lists[k] || []).length > 0);
+
+/** Requirements from the intake, plus any custom sections ("Anything else to show?") the client added. */
+export function buildRequirements(input: IntakeForm, archetype: NgoArchetypeId): ClientRequirements {
+  const r = buildBaseRequirements(input, archetype);
+  const custom = entriesToCustomSections(input.lists.custom);
+  return custom.length ? { ...r, customSections: custom } : r;
+}

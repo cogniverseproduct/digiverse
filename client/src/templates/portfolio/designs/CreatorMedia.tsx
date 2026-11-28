@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { Heart, Mail, Play, Sparkles, X } from 'lucide-react';
 import type { PortfolioTemplateProps } from '../types';
 import { normalizePortfolio } from '../kit/data';
-import { BackgroundBlock, PfReveal, SmartImg, SocialIcon, scrollToId, useFonts, mailto } from '../kit/ui';
+import { PfReveal, SmartImg, SocialIcon, scrollToId, useFonts, mailto } from '../kit/ui';
+import { usePortfolioSupplements } from '../kit/supplements';
+import { withSupplementNav } from '../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap';
 const SANS = 'Sora, system-ui, sans-serif';
@@ -19,7 +21,9 @@ export const CreatorMedia: React.FC<PortfolioTemplateProps> = (props) => {
   const d = useMemo(() => normalizePortfolio(props, { art: 'mesh', palette: 'neon' }), [props]);
   const [play, setPlay] = useState<string | null>(null);
   const socials = [...d.socials].sort((a, b) => PLATFORM_ORDER.indexOf(a.key) - PLATFORM_ORDER.indexOf(b.key));
-  const nav = [d.has.media && ['Watch', 'cm-watch'], d.has.projects && ['Latest', 'cm-latest'], d.has.services && ['Collaborate', 'cm-collab'], d.bio && ['About', 'cm-about'], ['Contact', 'cm-contact']].filter(Boolean) as [string, string][];
+  const navBase = [d.has.media && ['Watch', 'cm-watch'], d.has.projects && ['Latest', 'cm-latest'], d.has.services && ['Collaborate', 'cm-collab'], d.bio && ['About', 'cm-about'], ['Contact', 'cm-contact']].filter(Boolean) as [string, string][];
+  const sup = usePortfolioSupplements(d, 'creator-media', { head: SANS, body: SANS, bg: '#14081F', fg: '#FFFFFF', primary: '#F72585', accent: '#F72585', surface: '#1E0F2E', shape: { radius: '1.25rem', card: 'outline', headingWeight: 800, headingSize: 2.5, eyebrow: 'caps', alternate: false } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const video = d.videos.find((v) => v.id === play);
   const card = 'rounded-[28px] border border-white/10 bg-white/[0.06] backdrop-blur';
 
@@ -46,10 +50,10 @@ export const CreatorMedia: React.FC<PortfolioTemplateProps> = (props) => {
       {d.has.media && (
         <section id="cm-watch" className="scroll-mt-24 mx-auto max-w-4xl px-5 py-12">
           <PfReveal><h2 className="text-center text-3xl font-extrabold sm:text-4xl">Latest videos</h2></PfReveal>
-          <div className="mt-8 grid gap-5 sm:grid-cols-2">{d.videos.map((v, i) => <PfReveal key={v.id} delay={i * 80} from="scale"><button type="button" onClick={() => setPlay(v.id)} aria-label={`Play ${v.title}`} className={`group relative block w-full overflow-hidden ${card} p-2 text-left transition duration-300 hover:-translate-y-1`}><div className="relative aspect-video overflow-hidden rounded-[22px]"><SmartImg src={v.thumb} seed={v.title} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /><span className="absolute inset-0 flex items-center justify-center bg-black/20"><span className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-[#14081F] shadow-2xl transition group-hover:scale-110"><Play className="h-6 w-6 translate-x-0.5 fill-current" /></span></span></div><div className="px-3 py-3 text-[15px] font-bold">{v.title}</div></button></PfReveal>)}</div>
+          <div className="mt-8 grid gap-5 sm:grid-cols-2">{d.videos.map((v, i) => <PfReveal key={v.id} delay={i * 80} from="scale"><button type="button" onClick={() => setPlay(v.id)} aria-label={`Play ${v.title}`} data-embed={v.embed} className={`group relative block w-full overflow-hidden ${card} p-2 text-left transition duration-300 hover:-translate-y-1`}><div className="relative aspect-video overflow-hidden rounded-[22px]"><SmartImg src={v.thumb} seed={v.title} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /><span className="absolute inset-0 flex items-center justify-center bg-black/20"><span className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-[#14081F] shadow-2xl transition group-hover:scale-110"><Play className="h-6 w-6 translate-x-0.5 fill-current" /></span></span></div><div className="px-3 py-3 text-[15px] font-bold">{v.title}</div></button></PfReveal>)}</div>
         </section>
       )}
-      {video && <div role="dialog" aria-modal="true" aria-label={video.title} className="pf-fade fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-4" onClick={() => setPlay(null)}><button type="button" aria-label="Close video" onClick={() => setPlay(null)} className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 hover:bg-white/20"><X className="h-5 w-5" /></button><div className="aspect-video w-full max-w-4xl overflow-hidden rounded-2xl bg-black" onClick={(e) => e.stopPropagation()}><iframe title={video.title} src={`${video.embed}?autoplay=1&rel=0`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="h-full w-full" /></div></div>}
+      {video && <div role="dialog" aria-modal="true" aria-label={video.title} className="pf-fade fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-4" onClick={() => setPlay(null)}><button type="button" aria-label="Close video" onClick={() => setPlay(null)} className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 hover:bg-white/20"><X className="h-5 w-5" /></button><div className="aspect-video w-full max-w-4xl overflow-hidden rounded-2xl bg-black" onClick={(e) => e.stopPropagation()}><iframe title={video.title} src={`${video.embed}${video.embed.includes('?') ? '&' : '?'}autoplay=1&rel=0`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="h-full w-full" /></div></div>}
 
       {/* Latest content grid */}
       {d.has.projects && (
@@ -72,7 +76,7 @@ export const CreatorMedia: React.FC<PortfolioTemplateProps> = (props) => {
       {d.bio && <section id="cm-about" className="scroll-mt-24 mx-auto max-w-2xl px-5 py-12 text-center"><PfReveal><h2 className="text-3xl font-extrabold sm:text-4xl">About me</h2><p className="mt-5 text-[17px] leading-8 text-white/80">{d.bio}</p>{d.interests.length > 0 && <div className="mt-6 flex flex-wrap justify-center gap-2">{d.interests.map((i) => <span key={i} className="rounded-full border border-white/20 bg-white/5 px-3.5 py-1.5 text-[13px] font-semibold">#{i.replace(/\s+/g, '')}</span>)}</div>}</PfReveal></section>}
 
       {/* Contact */}
-      <BackgroundBlock d={d} id="cm-background" theme={{ text: '#FFFFFF', muted: 'rgba(255,255,255,.62)', border: 'rgba(255,255,255,.12)', accent: '#F72585', font: SANS }} />
+      {sup.node}
 
       <section id="cm-contact" className="scroll-mt-24 mx-auto max-w-2xl px-5 pb-20 pt-12 text-center">
         <PfReveal className="rounded-[36px] bg-gradient-to-br from-[#F72585] via-[#B5179E] to-[#7209B7] p-8 shadow-[0_30px_100px_-30px_rgba(247,37,133,.7)] sm:p-12"><h2 className="text-3xl font-extrabold sm:text-4xl">Let’s make something together</h2><p className="mx-auto mt-3 max-w-md text-white/85">{d.available ? d.availabilityLabel + '. ' : ''}Brands, studios and fellow creators: say hello.</p><a href={mailto(d.email, `Collaboration with ${d.name}`)} className="mt-7 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 font-bold text-[#7209B7] transition hover:scale-105"><Mail className="h-4 w-4" />{d.cta}</a>{d.email && <p className="mt-4 text-sm text-white/75">{d.email}</p>}</PfReveal>

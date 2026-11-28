@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import type { CulturalTemplateProps } from '../../types';
 import { DayTabs, DemoBadge, DonationBlock, EnquiryForm, GuideBlock, Img, Nav, PhotoWall, Reveal, SocialRow, SponsorTiers, VideoGrid, mapsUrl, scrollToId, useCountdown, useCulturalFonts } from '../../kit/ui';
 import { fmtDate, normalizeCultural } from '../../kit/data';
+import { useCulturalSupplements } from '../../kit/supplements';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700;800&family=Work+Sans:wght@400;500;600&display=swap';
 const HEAD = 'Rubik, system-ui, sans-serif';
@@ -23,13 +24,14 @@ export const FestivalExperienceCelebration: React.FC<CulturalTemplateProps> = (p
   const strip = [...d.days.map((x) => x.name), ...d.events.map((e) => e.title), ...d.activities.map((a) => a.title)].slice(0, 12);
   const band = (i: number) => d.photos[i]?.src;
   const items = ([d.has.schedule && ['Timetable', 'fe-time'], d.has.activities && ['Programmes', 'fe-prog'], d.has.events && ['Events', 'fe-events'], d.has.visitor && ['Visit', 'fe-visit'], (d.has.gallery || d.has.videos) && ['Gallery', 'fe-gallery'], d.has.donation && ['Give', 'fe-give'], ['Contact', 'fe-contact']].filter(Boolean) as [string, string][]);
+  const sup = useCulturalSupplements(d, 'festival-experience-celebration', { head: HEAD, body: BODY, bg: '#14123A', fg: '#FFFFFF', primary: pink, accent: sun, surface: '#1E1B50', shape: { radius: '1rem', card: 'outline', headingWeight: 800, headingSize: 3, eyebrow: 'caps', alternate: true } });
 
   return (
     <div id="fe-top" className="sp-root min-h-screen bg-[#14123A] text-white" style={{ fontFamily: BODY }}>
       <DemoBadge show={d.isDemo} />
       <Nav
         brand={<button type="button" onClick={() => scrollToId('fe-top')} className="flex items-center gap-2.5 text-lg font-extrabold" style={{ fontFamily: HEAD }}><Img src={d.logo} seed="logo" alt="" className="h-9 w-9 rounded-xl object-cover" /><span className="hidden sm:inline">{d.shortName}</span></button>}
-        items={items} cta={d.has.schedule ? ['Timetable', 'fe-time'] : undefined}
+        items={items} more={sup.nav} cta={d.has.schedule ? ['Timetable', 'fe-time'] : undefined}
         cls={{ bar: 'sticky top-0 z-40 bg-[#14123A]/85 backdrop-blur-md', link: 'rounded-full px-3 py-2 text-sm font-semibold opacity-75 hover:bg-white/10 hover:opacity-100', active: '!opacity-100 bg-white/10', cta: 'rounded-full bg-[#FFB400] px-5 py-2 text-sm font-extrabold text-[#14123A]', mobilePanel: 'bg-[#14123A]' }}
       />
 
@@ -85,6 +87,7 @@ export const FestivalExperienceCelebration: React.FC<CulturalTemplateProps> = (p
 
       {d.has.sponsors && <section aria-label="Partners" className="border-y border-white/10 py-14"><div className="mx-auto max-w-6xl px-5"><SponsorTiers sponsors={d.sponsors} cls={{ item: 'rounded-full bg-white/10 px-5 py-2.5 text-sm font-bold ring-1 ring-white/15', tier: 'mb-3 text-[11px] font-extrabold uppercase tracking-[0.3em] opacity-60', logo: 'h-9 w-auto max-w-[150px] object-contain brightness-0 invert' }} /></div></section>}
 
+      {sup.node}
       <section id="fe-contact" className="scroll-mt-20 py-20" style={{ background: `linear-gradient(135deg, ${pink}, #5B1B8E)` }}>
         <div className="mx-auto grid max-w-5xl gap-10 px-5 md:grid-cols-2">
           <div><h2 className="text-5xl font-extrabold leading-none sm:text-6xl" style={{ fontFamily: HEAD }}>Come celebrate with us.</h2><div className="mt-6 space-y-1.5">{d.contactPerson && <p>{d.contactPerson}</p>}{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-6" itemClass="inline-flex items-center gap-2 rounded-full bg-white/20 px-4 py-2 text-sm font-bold hover:bg-white/30" />}</div>

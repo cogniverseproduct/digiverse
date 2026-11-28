@@ -107,6 +107,56 @@ export function extractFileId(input: string): string | null {
   return null;
 }
 
+/** Whether live Google Drive access is configured on the server (API key or access token). */
+export const isDriveConfigured = (): boolean => Boolean(process.env.GOOGLE_DRIVE_API_KEY?.trim() || process.env.GOOGLE_ACCESS_TOKEN?.trim());
+
+/**
+ * Fetches one Drive file's bytes with the server-side credentials (never sent to the browser). Returns the upstream response
+ * so the caller can stream it, or null when Drive is not configured. `range` is forwarded so video seeking works.
+ */
+export async function fetchDriveFileContent(fileId: string, range?: string): Promise<Response | null> {
+  const apiKey = process.env.GOOGLE_DRIVE_API_KEY?.trim();
+  const accessToken = process.env.GOOGLE_ACCESS_TOKEN?.trim();
+  if (!apiKey && !accessToken) return null;
+  const url = new URL(`${GOOGLE_DRIVE_API_BASE}/${encodeURIComponent(fileId)}`);
+  url.searchParams.set('alt', 'media');
+  url.searchParams.set('supportsAllDrives', 'true');
+  if (apiKey && !accessToken) url.searchParams.set('key', apiKey);
+  const headers: Record<string, string> = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  if (range && /^bytes=\d*-\d*$/.test(range)) headers.Range = range;
+  return fetch(url, { headers, redirect: 'follow' });
+}
+
+export type DriveFileMetadataResult =
+  | { status: 'ok'; id: string; name: string; mimeType: string }
+  | { status: 'not_configured' | 'not_found' | 'error' };
+
+/**
+ * Name and type of a single Drive file, read with the server-side credentials. A file that is not shared
+ * ("Anyone with the link") or does not exist answers not_found, so the caller can tell the Admin what to fix.
+ */
+export async function fetchDriveFileMetadata(fileId: string): Promise<DriveFileMetadataResult> {
+  const apiKey = process.env.GOOGLE_DRIVE_API_KEY?.trim();
+  const accessToken = process.env.GOOGLE_ACCESS_TOKEN?.trim();
+  if (!apiKey && !accessToken) return { status: 'not_configured' };
+  const url = new URL(`${GOOGLE_DRIVE_API_BASE}/${encodeURIComponent(fileId)}`);
+  url.searchParams.set('fields', 'id,name,mimeType');
+  url.searchParams.set('supportsAllDrives', 'true');
+  if (apiKey && !accessToken) url.searchParams.set('key', apiKey);
+  const headers: Record<string, string> = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  try {
+    const res = await fetch(url, { headers });
+    if (res.status === 403 || res.status === 404) return { status: 'not_found' };
+    if (!res.ok) return { status: 'error' };
+    const body = await res.json() as { id?: string; name?: string; mimeType?: string };
+    return { status: 'ok', id: String(body.id || fileId), name: String(body.name || ''), mimeType: String(body.mimeType || '') };
+  } catch {
+    return { status: 'error' };
+  }
+}
+
 /** The placeholder photographs the development adapters attach to Drive and YouTube-playlist links. */
 export const isDemoStockThumbnail = (url: unknown): boolean =>
   typeof url === 'string' && /^https:\/\/images\.unsplash\.com\/photo-(1518173946687|1511671782779)-/.test(url);

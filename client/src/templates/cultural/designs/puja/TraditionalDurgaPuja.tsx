@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import type { CulturalTemplateProps } from '../../types';
 import { DayTabs, DemoBadge, DonationBlock, EnquiryForm, GuideBlock, Img, Nav, PhotoWall, Reveal, SocialRow, SponsorTiers, VideoGrid, mapsUrl, scrollToId, useCulturalFonts } from '../../kit/ui';
 import { fmtDate, normalizeCultural } from '../../kit/data';
+import { useCulturalSupplements } from '../../kit/supplements';
 import { art } from '../../kit/art';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Yatra+One&family=Hind+Siliguri:wght@400;500;600;700&display=swap';
@@ -18,6 +19,7 @@ export const TraditionalDurgaPuja: React.FC<CulturalTemplateProps> = (props) => 
   const red = d.brand.primary || '#B3121B';
   const gold = d.brand.accent || '#E0A526';
   const items = ([d.has.theme && ['The Puja', 'td-theme'], d.has.schedule && ['Ritual schedule', 'td-schedule'], d.has.visitor && ['Visit', 'td-visit'], d.has.activities && ['Programmes', 'td-prog'], d.has.leadership && ['Committee', 'td-committee'], d.has.news && ['Notices', 'td-notices'], (d.has.gallery || d.has.videos) && ['Gallery', 'td-gallery'], d.has.donation && ['Contribute', 'td-give'], ['Contact', 'td-contact']].filter(Boolean) as [string, string][]);
+  const sup = useCulturalSupplements(d, 'traditional-durga-puja', { head: HEAD, body: BODY, bg: '#FFF6E5', fg: '#3B1410', primary: red, accent: gold, surface: '#FCEBCB', shape: { radius: '1rem', card: 'raised', headingWeight: 400, headingSize: 3, eyebrow: 'caps', alternate: true } });
   const bar = { backgroundImage: border(gold), backgroundRepeat: 'repeat-x', backgroundPosition: 'center' } as React.CSSProperties;
   const kick = 'text-[12px] font-semibold uppercase tracking-[0.3em]';
 
@@ -27,7 +29,7 @@ export const TraditionalDurgaPuja: React.FC<CulturalTemplateProps> = (props) => 
       <div className="h-4 w-full" style={{ ...bar, backgroundColor: red }} aria-hidden />
       <Nav
         brand={<button type="button" onClick={() => scrollToId('td-top')} className="flex items-center gap-3 text-left"><Img src={d.logo} seed="logo" alt="" className="h-12 w-12 rounded-full object-cover ring-2 ring-[#E0A526]" /><span className="text-xl leading-tight" style={{ fontFamily: HEAD, color: red }}>{d.shortName}</span></button>}
-        items={items}
+        items={items} more={sup.nav}
         cls={{ bar: 'sticky top-0 z-40 border-b-2 border-[#E0A526]/60 bg-[#FFF6E5]/95 backdrop-blur', link: 'px-2.5 py-2 text-[13px] font-semibold hover:text-[#B3121B]', active: 'text-[#B3121B] underline decoration-2 underline-offset-8', mobilePanel: 'border-t border-[#E0A526]/50 bg-[#FFF6E5]' }}
       />
 
@@ -79,6 +81,7 @@ export const TraditionalDurgaPuja: React.FC<CulturalTemplateProps> = (props) => 
 
       {d.has.sponsors && <section aria-label="Sponsors" className="py-12"><div className="mx-auto max-w-5xl px-5"><Reveal className="text-center"><p className={`${kick} mb-6`} style={{ color: red }}>With the grace of our patrons</p></Reveal><SponsorTiers sponsors={d.sponsors} cls={{ item: 'rounded-full border-2 bg-white/70 px-5 py-2 text-sm font-semibold', wrap: 'flex flex-wrap items-center justify-center gap-3', tier: 'mb-3 text-center text-[11px] font-bold uppercase tracking-[0.25em] opacity-60' }} /></div></section>}
 
+      {sup.node}
       <section id="td-contact" className="scroll-mt-20 py-16 text-[#FFF6E5]" style={{ background: '#3B0A0E' }}>
         <div className="mx-auto grid max-w-5xl gap-10 px-5 md:grid-cols-2">
           <div><p className={kick} style={{ color: gold }}>Jogajog</p><h2 className="mt-2 text-4xl sm:text-5xl" style={{ fontFamily: HEAD }}>Contact the committee</h2><div className="mt-5 space-y-1.5">{d.contactPerson && <p>{d.contactPerson}</p>}{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 rounded-full border border-[#E0A526]/60 px-4 py-2 text-sm hover:bg-white/10" />}</div>

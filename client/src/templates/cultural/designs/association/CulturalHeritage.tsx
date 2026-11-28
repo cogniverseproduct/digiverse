@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import type { CulturalTemplateProps } from '../../types';
 import { eventDateLine, DemoBadge, EnquiryForm, Img, Nav, PhotoWall, Reveal, SocialRow, SponsorTiers, VideoGrid, MembershipBlock, mapsUrl, scrollToId, useCulturalFonts } from '../../kit/ui';
 import { fmtDate, normalizeCultural } from '../../kit/data';
+import { useCulturalSupplements } from '../../kit/supplements';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Lora:ital,wght@0,400;0,600;1,400&display=swap';
 const HEAD = '"Cormorant Garamond", Georgia, serif';
@@ -15,6 +16,7 @@ export const CulturalHeritage: React.FC<CulturalTemplateProps> = (props) => {
   const gold = d.brand.accent || '#B8893C';
   const rule = 'border-[#3A2A1E]/40';
   const items = ([d.has.about && ['About', 'ch-about'], d.has.leadership && ['Council', 'ch-council'], d.has.activities && ['Programmes', 'ch-programmes'], d.has.events && ['Events', 'ch-events'], (d.has.gallery || d.has.videos) && ['Archive', 'ch-archive'], d.has.news && ['Notices', 'ch-news'], d.has.membership && ['Membership', 'ch-member'], ['Contact', 'ch-contact']].filter(Boolean) as [string, string][]);
+  const sup = useCulturalSupplements(d, 'cultural-heritage', { head: HEAD, body: BODY, bg: '#F7F0E1', fg: '#2E1A0E', primary: maroon, accent: gold, surface: '#EFE5CF', shape: { radius: '0px', card: 'ruled', rule: 'hairline', headingWeight: 600, headingSize: 3, eyebrow: 'caps', alternate: true } });
   const h2 = 'text-4xl font-semibold leading-tight sm:text-5xl';
   const kick = 'text-[11px] font-bold uppercase tracking-[0.3em]';
 
@@ -24,7 +26,7 @@ export const CulturalHeritage: React.FC<CulturalTemplateProps> = (props) => {
       <div className={`border-b ${rule} bg-[#F7F0E1] text-center text-[11px] uppercase tracking-[0.3em] py-2`}>{[d.established ? `Established ${d.established}` : '', d.place].filter(Boolean).join(' · ') || 'Cultural association'}</div>
       <Nav
         brand={<button type="button" onClick={() => scrollToId('ch-top')} className="flex items-center gap-3 text-left"><Img src={d.logo} seed="logo" alt="" className="h-11 w-11 rounded-full object-cover" /><span className="text-2xl font-bold leading-none" style={{ fontFamily: HEAD, color: maroon }}>{d.shortName}</span></button>}
-        items={items}
+        items={items} more={sup.nav}
         cls={{ bar: `sticky top-0 z-40 border-b-2 border-double ${rule} bg-[#F7F0E1]/95 backdrop-blur`, link: 'px-3 py-2 text-xs font-bold uppercase tracking-[0.2em] hover:underline', active: 'underline', mobilePanel: `border-t ${rule} bg-[#F7F0E1]` }}
       />
 
@@ -148,6 +150,7 @@ export const CulturalHeritage: React.FC<CulturalTemplateProps> = (props) => {
 
       {d.has.sponsors && <section aria-label="Patrons" className={`border-t ${rule} py-12`}><div className="mx-auto max-w-5xl px-5"><p className={`${kick} mb-5 text-center`} style={{ color: gold }}>With the support of</p><SponsorTiers sponsors={d.sponsors} cls={{ item: 'border px-4 py-2 font-semibold', tier: `${kick} mb-3 opacity-60` }} /></div></section>}
 
+      {sup.node}
       <section id="ch-contact" className="scroll-mt-20 py-16 text-[#F7F0E1]" style={{ background: '#2E1A0E' }}>
         <div className="mx-auto grid max-w-5xl gap-10 px-5 md:grid-cols-2">
           <div>

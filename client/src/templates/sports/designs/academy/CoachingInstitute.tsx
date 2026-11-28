@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, normalizeSports } from '../../kit/data';
 import { DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, mapsUrl, scrollToId, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700;900&family=Inter:wght@400;500;600&display=swap';
 const SERIF = 'Merriweather, Georgia, serif';
@@ -14,7 +16,9 @@ export const CoachingInstitute: React.FC<SportsTemplateProps> = (props) => {
   const maroon = d.brand.primary || '#6B0F1A';
   const red = d.brand.accent || '#C21F3A';
   const [lb, setLb] = useState<number | null>(null);
-  const nav = ([d.has.about && ['About', 'ci-about'], d.has.programmes && ['Course catalogue', 'ci-courses'], d.has.staff && ['Faculty', 'ci-faculty'], d.has.batches && ['Timetable', 'ci-timetable'], d.has.facilities && ['Campus', 'ci-campus'], d.has.admission && ['Admissions', 'ci-admissions'], ['Contact', 'ci-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([d.has.about && ['About', 'ci-about'], d.has.programmes && ['Course catalogue', 'ci-courses'], d.has.staff && ['Faculty', 'ci-faculty'], d.has.batches && ['Timetable', 'ci-timetable'], d.has.facilities && ['Campus', 'ci-campus'], d.has.admission && ['Admissions', 'ci-admissions'], ['Contact', 'ci-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'coaching-institute', { head: SERIF, body: SANS, bg: '#FFFFFF', fg: '#1B1B1D', primary: maroon, accent: red, surface: '#FAF3F4', shape: { radius: '0px', card: 'outline', headingWeight: 900, headingSize: 2.25, eyebrow: 'caps', alternate: true, rule: 'thick' } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const h2 = 'text-2xl font-black sm:text-3xl';
   const bar = 'border-b-2 pb-2';
 
@@ -53,6 +57,7 @@ export const CoachingInstitute: React.FC<SportsTemplateProps> = (props) => {
       {d.has.gallery && <section className="mx-auto max-w-6xl px-5 py-16"><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden"><SmartImg src={p.src} seed={p.id} kind="stadium" palette="crimson" alt={p.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
       {d.has.news && <section className="mx-auto max-w-6xl px-5 pb-16"><h2 className={`${h2} ${bar}`} style={{ fontFamily: SERIF, color: maroon, borderColor: maroon }}>Notices & news</h2><ul className="mt-6 divide-y divide-[#1B1B1D]/10">{d.news.slice(0, 4).map((n) => <li key={n.id} className="flex flex-wrap gap-x-6 gap-y-1 py-4"><span className="w-28 shrink-0 text-sm font-semibold" style={{ color: red }}>{fmtDate(n.date)}</span><div className="min-w-0 flex-1"><div className="font-bold" style={{ fontFamily: SERIF }}>{n.title}</div>{n.summary && <div className="text-sm text-[#1B1B1D]/70">{n.summary}</div>}</div></li>)}</ul></section>}
 
+      {sup.node}
       <section id="ci-contact" className="scroll-mt-4 border-t-4 bg-[#FAF3F4] py-16" style={{ borderColor: maroon }}><div className="mx-auto grid max-w-6xl gap-10 px-5 lg:grid-cols-2">
         <div><h2 className={h2} style={{ fontFamily: SERIF, color: maroon }}>Request a prospectus</h2><div className="mt-5 space-y-1.5">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 border border-[#1B1B1D]/30 bg-white px-3 py-1.5 text-xs uppercase tracking-widest hover:bg-[#1B1B1D] hover:text-white" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} topics={['Request a prospectus', 'Admissions', 'Fees', 'Other']} withPhone buttonStyle={{ background: maroon }} cls={{ input: 'w-full border border-[#1B1B1D]/25 bg-white px-4 py-3 text-sm focus:border-[#6B0F1A] focus:outline-none', button: 'px-8 py-3 text-xs font-bold uppercase tracking-[0.2em] text-white', note: 'text-sm' }} />

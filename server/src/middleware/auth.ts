@@ -247,6 +247,30 @@ export const requireRole = (...allowedRoles: UserRole[]) => {
 };
 
 /**
+ * Content management access: the tenant's Admin and the Super Admin.
+ *
+ * Unlike `requireRole('ADMIN', 'SUPER_ADMIN')`, this does not refuse an impersonation session: editing a tenant's website
+ * content is not a platform-governance operation, and a Super Admin viewing as an Admin acts with that Admin's rights.
+ * Which project a user may touch is decided by `guardProjectParam` (an Admin only reaches their own tenants; a Super Admin
+ * reaches every tenant), and the audit log records the acting user plus the impersonating Super Admin.
+ */
+export const requireContentEditor = (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): void => {
+  if (!req.user) {
+    res.status(401).json({ error: 'Authentication required.' });
+    return;
+  }
+  if (req.user.role !== 'ADMIN' && req.user.role !== 'SUPER_ADMIN') {
+    res.status(403).json({ error: `Role '${req.user.role}' lacks sufficient privileges to access this resource.` });
+    return;
+  }
+  next();
+};
+
+/**
  * Records administrative and operational audit events.
  */
 export async function recordAudit(

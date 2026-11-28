@@ -45,7 +45,7 @@ export const EventTemplateLibrary: React.FC<EventTemplateLibraryProps> = ({ cate
           {onBack && <button type="button" onClick={onBack} className="mb-3 inline-flex items-center gap-1.5 rounded-lg border border-dv-line bg-white px-3 py-1.5 text-xs font-semibold text-dv-ink-2 hover:text-dv-ink"><ArrowLeft className="h-3.5 w-3.5" />{backLabel}</button>}
           <h1 className="text-2xl font-extrabold tracking-tight text-dv-ink sm:text-3xl">{label} templates</h1>
           <p className="mt-1.5 max-w-2xl text-sm text-dv-muted">
-            {pool.length} {pool.length === 1 ? 'design' : 'designs'} built from open-licensed third-party website templates. Each shows its author, licence and source, and its own layout, type and motion are kept as published.
+            {pool.length} original {pool.length === 1 ? 'design' : 'designs'} made for {label.toLowerCase()} websites. Open a live preview on desktop, tablet and mobile, then select one. The sample content you see is fictional; your client’s details replace it, and anything a design has no section for is added in that design’s style.
           </p>
         </div>
         {pool.length > 1 && (

@@ -3,6 +3,7 @@ import { CalendarDays, HeartHandshake, Palette, Users } from 'lucide-react';
 import type { CulturalTemplateProps } from '../../types';
 import { DemoBadge, EnquiryForm, Img, MembershipBlock, Nav, PhotoWall, Reveal, SocialRow, SponsorTiers, VideoGrid, mapsUrl, scrollToId, useCulturalFonts } from '../../kit/ui';
 import { fmtDate, normalizeCultural } from '../../kit/data';
+import { useCulturalSupplements } from '../../kit/supplements';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Quicksand:wght@400;500;600;700&display=swap';
 const HEAD = 'Fredoka, system-ui, sans-serif';
@@ -17,6 +18,7 @@ export const CommunityCulturalAssociation: React.FC<CulturalTemplateProps> = (pr
   const [when, setWhen] = useState<'upcoming' | 'past'>('upcoming');
   const list = when === 'upcoming' ? d.upcoming : d.past;
   const items = ([d.has.activities && ['What we do', 'cc-do'], d.has.events && ['Events', 'cc-events'], d.has.leadership && ['Our team', 'cc-team'], d.has.news && ['Notice board', 'cc-board'], (d.has.gallery || d.has.videos) && ['Gallery', 'cc-gallery'], d.has.membership && ['Join us', 'cc-join'], ['Contact', 'cc-contact']].filter(Boolean) as [string, string][]);
+  const sup = useCulturalSupplements(d, 'community-cultural-association', { head: HEAD, body: BODY, bg: '#FFF8EC', fg: '#1D3A39', primary: teal, accent: amber, surface: '#FFFFFF', shape: { radius: '1.75rem', card: 'raised', headingWeight: 600, headingSize: 2.25, eyebrow: 'caps', alternate: true } });
   const icons = [Palette, Users, CalendarDays, HeartHandshake];
   const card = 'rounded-[1.75rem] bg-white shadow-[0_6px_24px_-12px_rgba(15,110,107,.35)] ring-1 ring-[#0F6E6B]/10';
 
@@ -25,7 +27,7 @@ export const CommunityCulturalAssociation: React.FC<CulturalTemplateProps> = (pr
       <DemoBadge show={d.isDemo} />
       <Nav
         brand={<button type="button" onClick={() => scrollToId('cc-top')} className="flex items-center gap-2.5 text-xl font-semibold" style={{ fontFamily: HEAD, color: teal }}><Img src={d.logo} seed="logo" alt="" className="h-10 w-10 rounded-2xl object-cover" />{d.shortName}</button>}
-        items={items} cta={[d.has.membership ? 'Become a member' : 'Say hello', d.has.membership ? 'cc-join' : 'cc-contact']}
+        items={items} more={sup.nav} cta={[d.has.membership ? 'Become a member' : 'Say hello', d.has.membership ? 'cc-join' : 'cc-contact']}
         cls={{ bar: 'sticky top-0 z-40 bg-[#FFF8EC]/92 backdrop-blur shadow-[0_1px_0_rgba(15,110,107,.12)]', link: 'rounded-full px-3.5 py-2 text-sm font-semibold hover:bg-[#0F6E6B]/10', active: 'bg-[#0F6E6B]/10', cta: 'rounded-full bg-[#F0A12B] px-5 py-2 text-sm font-bold text-[#3A2400] shadow', mobilePanel: 'border-t border-[#0F6E6B]/15 bg-[#FFF8EC]' }}
       />
 
@@ -103,6 +105,7 @@ export const CommunityCulturalAssociation: React.FC<CulturalTemplateProps> = (pr
 
       {d.has.sponsors && <section aria-label="Supporters" className="py-12"><div className="mx-auto max-w-5xl px-5"><SponsorTiers sponsors={d.sponsors} cls={{ item: 'rounded-full bg-white px-5 py-2 text-sm font-semibold shadow-sm ring-1 ring-black/5' }} /></div></section>}
 
+      {sup.node}
       <section id="cc-contact" className="mx-auto grid max-w-5xl scroll-mt-20 gap-10 px-5 py-16 md:grid-cols-2">
         <div><h2 className="text-4xl font-semibold" style={{ fontFamily: HEAD, color: teal }}>Come and say hello</h2><div className="mt-5 space-y-1.5">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold shadow-sm ring-1 ring-black/5" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} buttonStyle={{ background: teal }} cls={{ input: 'w-full rounded-2xl border-2 border-[#0F6E6B]/20 bg-white px-4 py-3 text-sm focus:border-[#0F6E6B] focus:outline-none', button: 'rounded-full px-7 py-3 text-sm font-bold text-white', note: 'text-sm' }} />

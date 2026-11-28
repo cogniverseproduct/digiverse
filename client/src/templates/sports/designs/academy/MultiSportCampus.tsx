@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, normalizeSports } from '../../kit/data';
 import { DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, SpReveal, mapsUrl, scrollToId, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap';
 const HEAD = 'Outfit, system-ui, sans-serif';
@@ -22,7 +24,9 @@ export const MultiSportCampus: React.FC<SportsTemplateProps> = (props) => {
   const progs = d.programmes.filter((p) => sel === 'All' || p.sport === sel);
   const progNames = new Set(progs.map((p) => p.title));
   const batches = d.batches.filter((b) => sel === 'All' || !b.programme || progNames.has(b.programme));
-  const nav = ([d.has.programmes && ['Programmes', 'mc-programmes'], d.has.facilities && ['Facilities', 'mc-facilities'], d.has.batches && ['Timetable', 'mc-timetable'], d.has.staff && ['Coaches', 'mc-coaches'], d.has.admission && ['Admission', 'mc-admission'], ['Contact', 'mc-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([d.has.programmes && ['Programmes', 'mc-programmes'], d.has.facilities && ['Facilities', 'mc-facilities'], d.has.batches && ['Timetable', 'mc-timetable'], d.has.staff && ['Coaches', 'mc-coaches'], d.has.admission && ['Admission', 'mc-admission'], ['Contact', 'mc-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'multi-sport-campus', { head: HEAD, body: SANS, bg: '#F2FAFF', fg: '#06283D', primary: deep, accent: cyan, surface: '#FFFFFF', shape: { radius: '1rem', card: 'raised', headingWeight: 800, headingSize: 2.25, eyebrow: 'caps', alternate: true } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const h2 = 'text-4xl font-extrabold sm:text-5xl';
   const lab = 'text-xs font-bold uppercase tracking-[0.25em]';
 
@@ -66,6 +70,7 @@ export const MultiSportCampus: React.FC<SportsTemplateProps> = (props) => {
       {d.has.gallery && <section className="mx-auto max-w-7xl px-5 pb-20"><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden rounded-xl"><SmartImg src={p.src} seed={p.id} kind="track" palette="ocean" alt={p.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
       {d.has.news && <section className="mx-auto max-w-7xl px-5 pb-20"><h2 className="text-3xl font-extrabold" style={{ fontFamily: HEAD }}>Campus news</h2><div className="mt-6 grid gap-5 md:grid-cols-3">{d.news.slice(0, 3).map((n) => <article key={n.id} className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-[#06283D]/10"><SmartImg src={n.image} seed={n.title} kind="track" palette="ocean" alt="" className="aspect-video w-full object-cover" /><div className="p-5"><div className={lab} style={{ color: ink }}>{fmtDate(n.date)}</div><h3 className="mt-1 text-lg font-bold leading-snug" style={{ fontFamily: HEAD }}>{n.title}</h3></div></article>)}</div></section>}
 
+      {sup.node}
       <section id="mc-contact" className="scroll-mt-16 py-20 text-white" style={{ background: deep }}><div className="mx-auto grid max-w-7xl gap-10 px-5 lg:grid-cols-2">
         <div><h2 className={h2} style={{ fontFamily: HEAD }}>Visit the campus</h2><div className="mt-6 space-y-1.5 text-white/85">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 rounded-full border border-white/30 px-4 py-2 text-xs hover:bg-white/10" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} topics={sports.length ? ['General enquiry', ...sports.map((s) => `Trial: ${s}`)] : ['General enquiry', 'Book a trial']} withPhone buttonStyle={{ background: ink }} cls={{ input: 'w-full rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/50 focus:border-white/60 focus:outline-none', button: 'rounded-full px-8 py-3 text-sm font-bold text-white', note: 'text-sm text-white/80' }} />

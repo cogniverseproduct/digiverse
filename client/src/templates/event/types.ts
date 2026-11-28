@@ -1,63 +1,62 @@
 import type { EventWebsiteData } from '../../types/event';
 import type { ClientRequirements, GeneratedWebsite } from '../../types/admin';
-import type { NgoMappingFile, NgoRule } from '../ngo/types';
-import type { EventCategoryId } from './ids';
+import type { EventCategoryId, EventTemplateId } from './ids';
+import type { EventGroup } from './kit/integration';
 
-/**
- * The mapping language is shared with the Social & NGO library (one engine binds both), so the mapping types are re-exported
- * under event names rather than duplicated.
- */
-export type EventMappingFile = NgoMappingFile;
-export type EventRule = NgoRule;
+export type { EventCategoryId, EventTemplateId };
 
-/** Licences an event template may carry. A credit-required licence needs a visible credit kept on the site (see `requiredCredit`). */
-export type EventLicense = 'MIT' | 'Apache-2.0' | 'BSD-3-Clause' | 'ISC' | 'CC0-1.0' | 'CC-BY-3.0' | 'CC-BY-4.0';
+export interface EventTemplateTokens {
+  primaryColor: string;
+  accentColor: string;
+  /** Panel / alternate-band colour of the design. */
+  secondaryColor: string;
+  background: string;
+  textColor: string;
+  /** Google Fonts family names (SIL OFL), exactly as the design loads them. */
+  headingFont: string;
+  fontFamily: string;
+  layoutPreset: string;
+}
 
-/** Where an integrated template came from. Filled from the upstream LICENSE file and repository, never from a listing. */
-export interface EventTemplateSource {
-  kind: 'adapted';
-  /** Upstream template name. */
-  name: string;
-  author: string;
-  repoUrl: string;
-  /** Upstream commit (or archive date when the host gives none) the bundle was taken from. */
-  commit: string;
-  license: EventLicense;
-  /** Copyright line from the upstream LICENSE file. */
-  copyright: string;
-  /** ISO date the upstream copy was retrieved. */
-  retrievedAt: string;
-  /** What the upstream says about its images, and what DigiVerse does with them. */
-  imageNote: string;
-  /** What changed from upstream. Design, layout, type and motion are kept. */
-  changes: string[];
-  /** Words only the upstream sample content contains. A live site must never show any of them (unit/browser tested). */
-  sampleTokens: string[];
-  /** Credit a licence obliges us to keep visible on every site made from this template. Absent for permissive licences. */
-  requiredCredit?: { text: string; url: string };
+export interface EventSectionConfig {
+  id: EventGroup;
+  label: string;
 }
 
 export interface EventTemplateDefinition {
-  id: string;
+  id: EventTemplateId;
   version: string;
   category: EventCategoryId;
+  categoryLabel: string;
   name: string;
   tagline: string;
   description: string;
+  author: string;
+  badge: string;
   /** Short design-direction line shown on cards. */
   designStyle: string;
+  styleGroup: 'dark' | 'light' | 'editorial' | 'bold' | 'minimal' | 'playful';
+  designDirection: string;
   highlights: string[];
-  /** Sections the original design contains (used for the card and for deciding which intake fields matter). */
+  tokens: EventTemplateTokens;
+  /** Content groups the design renders itself (from ../sections.ts). Other groups with data are generated in its style. */
+  sections: EventSectionConfig[];
+  /** Section names shown on the library card. */
   pages: string[];
-  /** Entry page file inside `/event-templates/<id>/`. */
-  entry: string;
+  animation: { style: string; reducedMotion: 'static'; features: string[] };
+  /** Screenshot used by the gallery (public path), captured from the real preview route. */
   previewImage: string;
-  source: EventTemplateSource;
+  /** Where the design comes from; mirrors the licence record (LICENSES.md). */
+  source: { kind: 'original'; inspiration: string[]; note: string };
+  getDemoData: () => { requirements: ClientRequirements; eventData: EventWebsiteData; website: GeneratedWebsite };
 }
 
 export interface EventTemplateProps {
   requirements?: Partial<ClientRequirements> | null;
   eventData?: EventWebsiteData | null;
   website?: Partial<GeneratedWebsite> | null;
+  activePage?: string;
+  onNavigate?: (page: string) => void;
+  /** True only inside the template library / preview route: shows the "Sample content" badge. */
   isDemo?: boolean;
 }

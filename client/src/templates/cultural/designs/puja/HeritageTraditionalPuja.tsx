@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import type { CulturalTemplateProps } from '../../types';
 import { DayTabs, DemoBadge, DonationBlock, EnquiryForm, GuideBlock, Img, Nav, PhotoWall, Reveal, SocialRow, SponsorTiers, VideoGrid, mapsUrl, scrollToId, useCulturalFonts } from '../../kit/ui';
 import { fmtDate, normalizeCultural } from '../../kit/data';
+import { useCulturalSupplements } from '../../kit/supplements';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Tiro+Bangla:ital@0;1&family=Spectral:ital,wght@0,400;0,500;0,700;1,400&display=swap';
 const HEAD = '"Tiro Bangla", Georgia, serif';
@@ -25,6 +26,7 @@ export const HeritageTraditionalPuja: React.FC<CulturalTemplateProps> = (props) 
     d.has.donation && ['Offerings', 'ht-give']
   ].filter(Boolean) as [string, string][]);
   const items: [string, string][] = [...chapters, ['Contact', 'ht-contact']];
+  const sup = useCulturalSupplements(d, 'heritage-traditional-puja', { head: HEAD, body: BODY, bg: '#EFE3C8', fg: '#2B2118', primary: clay, accent: moss, surface: '#E6D7B6', shape: { radius: '0px', card: 'ruled', rule: 'double', headingWeight: 400, headingSize: 2.5, eyebrow: 'caps', alternate: true } });
   const num = (id: string) => ROMAN[chapters.findIndex((c) => c[1] === id)] || '';
   const kick = 'text-[12px] font-bold uppercase tracking-[0.35em]';
   const h2 = 'mt-2 text-4xl leading-tight sm:text-5xl';
@@ -34,7 +36,7 @@ export const HeritageTraditionalPuja: React.FC<CulturalTemplateProps> = (props) 
       <DemoBadge show={d.isDemo} />
       <Nav
         brand={<button type="button" onClick={() => scrollToId('ht-top')} className="flex items-center gap-3 text-lg" style={{ fontFamily: HEAD, color: clay }}><Img src={d.logo} seed="logo" alt="" className="h-10 w-10 rounded-full object-cover sepia-[.3]" />{d.shortName}</button>}
-        items={items}
+        items={items} more={sup.nav}
         cls={{ bar: 'sticky top-0 z-40 border-b border-[#8C3B1E]/30 bg-[#EFE3C8]/95 backdrop-blur', link: 'px-3 py-2 text-sm italic hover:text-[#8C3B1E]', active: 'font-bold not-italic text-[#8C3B1E]', mobilePanel: 'border-t border-[#8C3B1E]/30 bg-[#EFE3C8]' }}
       />
 
@@ -89,6 +91,7 @@ export const HeritageTraditionalPuja: React.FC<CulturalTemplateProps> = (props) 
 
       {d.has.sponsors && <section aria-label="Patrons" className="border-t border-[#8C3B1E]/30 py-12"><div className="mx-auto max-w-4xl px-5"><SponsorTiers sponsors={d.sponsors} cls={{ item: 'border border-[#8C3B1E]/40 px-4 py-2 text-base italic', tier: 'mb-3 text-[11px] font-bold uppercase tracking-[0.3em] opacity-60' }} /></div></section>}
 
+      {sup.node}
       <section id="ht-contact" className="scroll-mt-20 py-16 text-[#EFE3C8]" style={{ background: '#2B2118' }}>
         <div className="mx-auto grid max-w-4xl gap-10 px-5 md:grid-cols-2">
           <div><h2 className="text-4xl" style={{ fontFamily: HEAD }}>Write to the committee</h2><div className="mt-5 space-y-1.5">{d.contactPerson && <p>{d.contactPerson}</p>}{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}{d.registration && <p className="pt-2 text-sm opacity-65">Registration: {d.registration}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 border border-[#E6C998]/50 px-3 py-1.5 text-sm italic hover:bg-white/10" />}</div>

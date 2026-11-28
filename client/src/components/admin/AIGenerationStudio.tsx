@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { isNgoTemplateIdLite } from '../../templates/ngo/ids';
 import { getNgoTemplateById } from '../../templates/ngo/registry';
 import { getEventTemplateById } from '../../templates/event/registry';
@@ -23,6 +23,9 @@ import { SportsDataManager } from './SportsDataManager';
 import { CulturalDataManager } from './CulturalDataManager';
 import { EventDataManager } from './EventDataManager';
 import { NGODataManager } from './NGODataManager';
+import { contentEngineOf } from './content/engineContent';
+
+const ContentManager = lazy(() => import('./content/ContentManager'));
 import { getSportsTemplateById } from '../../templates/sports/registry';
 import { getCulturalTemplateById } from '../../templates/cultural/registry';
 
@@ -82,6 +85,7 @@ export const AIGenerationStudio: React.FC<AIGenerationStudioProps> = ({
   const [culturalModalOpen, setCulturalModalOpen] = useState(false);
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [ngoModalOpen, setNgoModalOpen] = useState(false);
+  const [contentModalOpen, setContentModalOpen] = useState(false);
 
   // Viewport Device: 'desktop' | 'tablet' | 'mobile'
   const [deviceViewport, setDeviceViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
@@ -169,6 +173,9 @@ export const AIGenerationStudio: React.FC<AIGenerationStudioProps> = ({
   // Library designs that own all of their look (no Studio colour or hero-line controls).
   const isTemplateOnlyProject = isNgoLibraryProject || isEventLibraryProject;
   const isLibraryProject = isSportsLibraryProject || isCulturalLibraryProject || isNgoLibraryProject || isEventLibraryProject;
+  // Structured-content projects are edited in the Content Manager (every field, sections, completeness); AI section rewrites would invent content.
+  const contentEngine = project.generatedWebsite ? contentEngineOf(project) : null;
+  const structuredContent = isLibraryProject || contentEngine === 'portfolio';
   const libraryTemplateName = isCulturalLibraryProject ? (culturalTemplateDef?.name || 'selected') : getSportsTemplateById(sportsTemplateId!)?.name;
   const isHexColour = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
   const brandSource = isCulturalLibraryProject
@@ -618,7 +625,14 @@ export const AIGenerationStudio: React.FC<AIGenerationStudioProps> = ({
 
             <span className="mx-1 hidden h-6 w-px bg-dv-line sm:block" />
 
-            {/* Engine data editor */}
+            {contentEngine && (
+              <Button size="sm" variant="secondary" onClick={() => setContentModalOpen(true)}>
+                <Layers className="h-3.5 w-3.5 text-dv-iris-600" />
+                Content
+              </Button>
+            )}
+
+            {/* Engine data editor (classic) */}
             {(() => {
               const key = engineForProject(project);
               const open =
@@ -821,13 +835,13 @@ export const AIGenerationStudio: React.FC<AIGenerationStudioProps> = ({
 
                 {isNgoLibraryProject && (
                   <p className="rounded-lg border border-dv-line bg-white p-2.5 text-[11px] leading-relaxed text-dv-muted" data-testid="ngo-design-note">
-                    Colours, layout and typography belong to the <strong className="text-dv-ink">{getNgoTemplateById(project.requirements.selectedTemplate?.templateId)?.name || 'selected'}</strong> design and stay as published by its author. Use “Change template” to pick a different design, and “Social & NGO data” to edit the organisation’s content.
+                    Layout, typography and motion belong to the <strong className="text-dv-ink">{getNgoTemplateById(project.requirements.selectedTemplate?.templateId)?.name || 'selected'}</strong> design; the organisation’s brand colours, if given, replace its primary and accent. Content the design has no section for is added in its style. Use “Change template” to pick a different design, and “Social & NGO data” to edit the organisation’s content.
                   </p>
                 )}
 
                 {isEventLibraryProject && (
                   <p className="rounded-lg border border-dv-line bg-white p-2.5 text-[11px] leading-relaxed text-dv-muted" data-testid="event-design-note">
-                    Colours, layout, typography and motion belong to the <strong className="text-dv-ink">{getEventTemplateById(project.requirements.selectedTemplate?.templateId)?.name || 'selected'}</strong> design and stay as published by its author. Use “Change template” to pick a different design, and “Event data” to edit the event’s content.
+                    Layout, typography and motion belong to the <strong className="text-dv-ink">{getEventTemplateById(project.requirements.selectedTemplate?.templateId)?.name || 'selected'}</strong> design; the event’s brand colours, if given, replace its primary and accent. Content the design has no section for is added in its style. Use “Change template” to pick a different design, and “Event data” to edit the event’s content.
                   </p>
                 )}
 
@@ -981,6 +995,12 @@ export const AIGenerationStudio: React.FC<AIGenerationStudioProps> = ({
                   </p>
                 </div>
 
+                {structuredContent ? (
+                  <div className="rounded-xl border border-dv-line bg-white p-3 text-[11px] text-dv-ink-2">
+                    <p>This site is built from the client&apos;s own content, so sections are not rewritten by AI. Edit any content, show, hide or reorder sections and add custom sections in the Content manager.</p>
+                    {contentEngine && <Button size="sm" variant="secondary" className="mt-2 text-[11px]" onClick={() => setContentModalOpen(true)}><Layers className="w-3 h-3 text-dv-iris-600" /> Open Content manager</Button>}
+                  </div>
+                ) : (<>
                 {/* Section Cards */}
                 <div className="space-y-2.5">
                   {[
@@ -1021,6 +1041,7 @@ export const AIGenerationStudio: React.FC<AIGenerationStudioProps> = ({
                     </div>
                   ))}
                 </div>
+                </>)}
               </div>
             )}
 
@@ -1877,6 +1898,17 @@ export const AIGenerationStudio: React.FC<AIGenerationStudioProps> = ({
               onProjectUpdated={onProjectUpdated}
               onClose={() => setEventModalOpen(false)}
             />
+          </div>
+        </div>
+      )}
+
+      {/* Content Manager */}
+      {contentModalOpen && contentEngine && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-dv-ink/40 p-2 backdrop-blur-md sm:p-4" role="dialog" aria-modal="true" aria-label="Content manager">
+          <div className="dv-engine-stage flex h-[94vh] w-full max-w-[96rem] flex-col rounded-2xl border border-dv-line bg-dv-canvas p-4 text-dv-ink shadow-2xl sm:p-6">
+            <Suspense fallback={<p className="p-6 text-sm text-dv-muted">Loading…</p>}>
+              <ContentManager project={project} onProjectUpdated={onProjectUpdated} onClose={() => setContentModalOpen(false)} />
+            </Suspense>
           </div>
         </div>
       )}

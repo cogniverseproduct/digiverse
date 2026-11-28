@@ -3,6 +3,8 @@ import { isValidEmail } from '../utils/email.js';
 import {
   AuditLog,
   ClientFeedback,
+  ClientRequirements,
+  GeneratedWebsite,
   ClientProject,
   CommercialRecord,
   CommercialScopeItem,
@@ -482,6 +484,15 @@ export const repository = {
   },
 
   /** Owning project of a Drive media item (used to check ownership before changing an item that is addressed by its own id). */
+  /** The approved media record for a Drive file of an existing project (what the public proxy may serve), or null. */
+  async getServableDriveFile(driveFileId: string): Promise<{ mimeType: string; mediaType: string } | null> {
+    const db = await getDb();
+    const row = await db.get(
+      `SELECT d.mime_type, d.media_type FROM drive_media_items d JOIN projects p ON p.id = d.project_id
+       WHERE d.drive_file_id = ? AND d.is_approved = 1 LIMIT 1`, [driveFileId]) as any;
+    return row ? { mimeType: String(row.mime_type || ''), mediaType: String(row.media_type || '') } : null;
+  },
+
   async getDriveMediaProjectId(id: string): Promise<string | null> {
     const db = await getDb();
     const row = await db.get('SELECT project_id FROM drive_media_items WHERE id = ?', [id]) as any;
@@ -526,8 +537,8 @@ export const repository = {
       await db.run(`
         INSERT INTO youtube_videos (
           id, project_id, video_id, original_url, embed_url,
-          title, thumbnail_url, category, display_order, is_published, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          title, thumbnail_url, category, display_order, is_published, created_at, video_type
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `, [video.id,
         video.projectId,
         video.videoId,
@@ -538,7 +549,8 @@ export const repository = {
         video.category,
         video.displayOrder,
         video.isPublished ? 1 : 0,
-        video.createdAt]);
+        video.createdAt,
+        video.videoType || 'video']);
     }
   },
 
@@ -557,6 +569,7 @@ export const repository = {
       category: r.category,
       displayOrder: r.display_order,
       isPublished: Boolean(r.is_published),
+      videoType: r.video_type || 'video',
       createdAt: r.created_at
     }));
   },
@@ -1110,8 +1123,9 @@ export const repository = {
 
     await db.run(`
       INSERT INTO project_revisions (
-        id, project_id, version_number, variation_label, website_data_json, is_approved, created_by_admin_id, changelog_notes, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        id, project_id, version_number, variation_label, website_data_json, is_approved, created_by_admin_id, changelog_notes, created_at,
+        requirements_json, revision_kind
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [rev.id,
       rev.projectId,
       rev.versionNumber,
@@ -1120,9 +1134,21 @@ export const repository = {
       rev.isApproved ? 1 : 0,
       rev.createdByAdminId,
       rev.changelogNotes || null,
-      rev.createdAt]);
+      rev.createdAt,
+      rev.requirements ? JSON.stringify(rev.requirements) : null,
+      rev.kind || 'generate']);
 
     return rev;
+  },
+
+  /** Replaces a revision's snapshots in place (used to coalesce a burst of content edits by one editor). */
+  async replaceRevisionContent(id: string, update: { websiteData: GeneratedWebsite; requirements: ClientRequirements; changelogNotes?: string; createdAt: string }): Promise<boolean> {
+    const db = await getDb();
+    const res = await db.run(
+      'UPDATE project_revisions SET website_data_json = ?, requirements_json = ?, changelog_notes = ?, created_at = ? WHERE id = ?',
+      [JSON.stringify(update.websiteData), JSON.stringify(update.requirements), update.changelogNotes ?? null, update.createdAt, id]
+    );
+    return res.changes > 0;
   },
 
   async getRevisionById(id: string): Promise<ProjectRevision | null> {
@@ -1538,7 +1564,9 @@ function mapRowToRevision(row: any): ProjectRevision {
     isApproved: Boolean(row.is_approved),
     createdByAdminId: row.created_by_admin_id,
     changelogNotes: row.changelog_notes || undefined,
-    createdAt: row.created_at
+    createdAt: row.created_at,
+    requirements: row.requirements_json ? JSON.parse(row.requirements_json) : undefined,
+    kind: row.revision_kind || 'generate'
   };
 }
 

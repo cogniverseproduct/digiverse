@@ -1,16 +1,20 @@
-import React, { useEffect, useMemo } from 'react';
-import { NgoBundleFrame } from './NgoBundleFrame';
+import React, { useEffect, useMemo, useState } from 'react';
+import { NgoTemplateDispatcher } from './NgoTemplateDispatcher';
 import { getNgoTemplateById } from './registry';
-import type { NgoRenderMode } from './engine/render';
+import { resolveNgoTemplateId } from './ids';
+import type { NgoTemplateProps } from './types';
+
+type Payload = Pick<NgoTemplateProps, 'requirements' | 'ngoData' | 'website'>;
 
 /**
- * Standalone preview of one Social & NGO template (`/?template-preview=<id>`), used by the library's "Open in new tab", the demo modal
- * and screenshot capture. `?view=original` (default) shows the upstream template as published; `?view=sample` binds a fictional
- * organisation through the mapping to show how a client's data lands. Never indexed.
+ * Standalone live preview of one Social & NGO template (`/?template-preview=<id>`). It renders the same component a published site
+ * uses, with the template's fictional demo content (clearly badged), or real project content sent by the parent window via
+ * postMessage (`live=1`). Never indexed.
  */
 export const PreviewPage: React.FC<{ templateId: string }> = ({ templateId }) => {
-  const template = getNgoTemplateById(templateId);
-  const mode = useMemo<NgoRenderMode>(() => (new URLSearchParams(window.location.search).get('view') === 'sample' ? 'sample' : 'original'), []);
+  const template = getNgoTemplateById(resolveNgoTemplateId(templateId));
+  const demo = useMemo(() => (template ? template.getDemoData() : null), [template]);
+  const [override, setOverride] = useState<Payload | null>(null);
 
   useEffect(() => {
     document.title = template ? `${template.name} – Social & NGO template preview` : 'Template preview';
@@ -19,15 +23,31 @@ export const PreviewPage: React.FC<{ templateId: string }> = ({ templateId }) =>
     meta.content = 'noindex, nofollow';
   }, [template]);
 
-  if (!template) {
+  // `live=1`: the parent window (Studio / client preview) will send the real project, so never flash sample content.
+  const live = useMemo(() => new URLSearchParams(window.location.search).get('live') === '1', []);
+
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin) return;
+      const d = e.data as { type?: string } & Partial<Payload>;
+      if (d?.type === 'dv-ngo-data' && d.ngoData) setOverride({ requirements: d.requirements, ngoData: d.ngoData, website: d.website });
+    };
+    window.addEventListener('message', onMsg);
+    if (window.parent !== window) window.parent.postMessage({ type: 'dv-ngo-ready' }, window.location.origin);
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
+
+  if (!template || !demo) {
     return (
       <div style={{ fontFamily: 'system-ui, sans-serif', padding: '4rem 1.5rem', textAlign: 'center' }}>
         <h1 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Template not found</h1>
-        <p style={{ color: '#667', marginTop: '.5rem' }}>No Social &amp; NGO template is registered with the id “{templateId}”.</p>
+        <p style={{ color: '#667', marginTop: '.5rem' }}>No Social & NGO template is registered with the id “{templateId}”.</p>
       </div>
     );
   }
-  return <NgoBundleFrame templateId={template.id} mode={mode} title={`${template.name} preview`} className="h-screen" />;
+  if (live && !override) return <div style={{ minHeight: '100vh' }} aria-busy="true" aria-label="Loading preview" />;
+  const data = override || demo;
+  return <NgoTemplateDispatcher templateId={template.id} {...data} activePage="/" onNavigate={() => undefined} isDemo={!override} />;
 };
 
 export default PreviewPage;

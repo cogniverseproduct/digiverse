@@ -32,7 +32,8 @@ export function parseYouTubeUrl(rawUrl: string, suggestedTitle?: string, categor
       type: 'playlist',
       identifier: playlistId,
       embedUrl: `https://www.youtube-nocookie.com/embed/videoseries?list=${playlistId}`,
-      thumbnailUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&auto=format&fit=crop&q=80',
+      // A playlist has no single thumbnail without the YouTube API; never substitute a stock photograph for client media.
+      thumbnailUrl: '',
       defaultTitle: suggestedTitle?.trim() || 'Festival & Community Video Playlist'
     };
   }

@@ -3,6 +3,8 @@ import { CalendarDays, HeartHandshake, MapPin, Users } from 'lucide-react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, fmtDay, fmtTime, normalizeSports, scoreText } from '../../kit/data';
 import { DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, SpReveal, mapsUrl, scrollToId, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap';
 const SANS = 'Poppins, system-ui, sans-serif';
@@ -14,7 +16,9 @@ export const CommunityPitch: React.FC<SportsTemplateProps> = (props) => {
   const orange = d.brand.accent || '#F97316';
   const green = d.brand.primary || '#15803D';
   const [lb, setLb] = useState<number | null>(null);
-  const nav = ([d.has.about && ['About', 'cp-about'], (d.has.fixtures || d.has.results) && ['Matches', 'cp-matches'], d.has.teams && ['Our teams', 'cp-teams'], d.has.news && ['News', 'cp-news'], d.has.gallery && ['Photos', 'cp-photos'], ['Join us', 'cp-join']].filter(Boolean) as [string, string][]);
+  const navBase = ([d.has.about && ['About', 'cp-about'], (d.has.fixtures || d.has.results) && ['Matches', 'cp-matches'], d.has.teams && ['Our teams', 'cp-teams'], d.has.news && ['News', 'cp-news'], d.has.gallery && ['Photos', 'cp-photos'], ['Join us', 'cp-join']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'community-pitch', { head: SANS, body: SANS, bg: '#FFF8EE', fg: '#2B2118', primary: green, accent: orange, surface: '#FFEFD9', shape: { radius: '1.5rem', card: 'raised', headingWeight: 800, headingSize: 2.25, eyebrow: 'caps', alternate: true } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const card = 'rounded-3xl bg-white shadow-sm ring-1 ring-black/5';
 
   return (
@@ -64,6 +68,7 @@ export const CommunityPitch: React.FC<SportsTemplateProps> = (props) => {
       {d.has.gallery && <section id="cp-photos" className="scroll-mt-16 mx-auto max-w-6xl px-5 pb-20"><h2 className="mb-6 text-3xl font-extrabold">Photos</h2><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden rounded-3xl"><SmartImg src={p.src} seed={p.id} kind="pitch" palette="sunrise" alt={p.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
       {d.has.sponsors && <section aria-label="Supporters" className="mx-auto max-w-6xl px-5 pb-20 text-center"><h2 className="text-lg font-bold">Thank you to our supporters</h2><ul className="mt-4 flex flex-wrap justify-center gap-3">{d.sponsors.map((s) => <li key={s.id} className="rounded-full bg-white px-5 py-2 text-sm font-semibold shadow-sm ring-1 ring-black/5">{s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a> : s.name}</li>)}</ul></section>}
 
+      {sup.node}
       <section id="cp-join" className="scroll-mt-16 px-5 pb-20"><div className="mx-auto grid max-w-6xl gap-10 rounded-[2.5rem] p-8 text-white md:p-14 lg:grid-cols-2" style={{ background: green }}>
         <div><h2 className="text-4xl font-extrabold">Come and join in</h2><p className="mt-3 text-white/85">Players, volunteers, parents and supporters are all welcome. Drop us a line.</p><div className="mt-6 space-y-1.5">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm hover:bg-white/25" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} topics={['I want to play', 'I want to volunteer', 'Sponsorship', 'Something else']} buttonStyle={{ background: orange }} cls={{ input: 'w-full rounded-2xl border-0 bg-white px-4 py-3 text-sm text-[#2B2118] placeholder:text-[#8A7660] focus:outline-none focus:ring-2 focus:ring-white', button: 'rounded-full px-8 py-3 text-sm font-semibold text-white', note: 'text-sm text-white' }} />

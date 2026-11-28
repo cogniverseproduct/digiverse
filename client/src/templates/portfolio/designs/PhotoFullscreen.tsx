@@ -2,7 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { ArrowDown, Mail, Menu, X } from 'lucide-react';
 import type { PortfolioTemplateProps } from '../types';
 import { normalizePortfolio } from '../kit/data';
-import { BackgroundBlock, Lightbox, PfReveal, SmartImg, SocialRow, mailto, scrollToId, useFonts } from '../kit/ui';
+import { Lightbox, PfReveal, SmartImg, SocialRow, mailto, scrollToId, useFonts } from '../kit/ui';
+import { usePortfolioSupplements } from '../kit/supplements';
+import { withSupplementNav } from '../../shared/integration/native';
+import { MoreMenu } from '../../shared/integration/MoreMenu';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300&family=Jost:wght@300;400;500&display=swap';
 const SERIF = '"Cormorant Garamond", Georgia, serif';
@@ -22,7 +25,9 @@ export const PhotoFullscreen: React.FC<PortfolioTemplateProps> = (props) => {
   const [menu, setMenu] = useState(false);
   const shown = photos.filter((p) => cat === 'All' || p.category === cat);
   const hero = photos[0]?.src || d.cover;
-  const links = [photos.length > 0 && ['Portfolio', 'ph-work'], d.bio && ['About', 'ph-about'], d.has.services && ['Prints & Commissions', 'ph-services'], ['Contact', 'ph-contact']].filter(Boolean) as [string, string][];
+  const linksBase = [photos.length > 0 && ['Portfolio', 'ph-work'], d.bio && ['About', 'ph-about'], d.has.services && ['Prints & Commissions', 'ph-services'], ['Contact', 'ph-contact']].filter(Boolean) as [string, string][];
+  const sup = usePortfolioSupplements(d, 'photo-fullscreen', { head: SERIF, body: SANS, bg: '#000000', fg: '#EDE9E3', primary: '#EDE9E3', accent: '#EDE9E3', surface: '#0B0B0B', onPrimary: '#000000', shape: { radius: '0px', card: 'flat', rule: 'hairline', headingWeight: 300, headingSize: 3, eyebrow: 'caps', alternate: false, align: 'center' } });
+  const links = withSupplementNav(linksBase, sup.nav);
   const go = (id: string) => { setMenu(false); scrollToId(id); };
 
   return (
@@ -32,7 +37,7 @@ export const PhotoFullscreen: React.FC<PortfolioTemplateProps> = (props) => {
         <div className="flex items-center justify-between px-5 py-6 sm:px-10">
           <button type="button" onClick={() => go('ph-top')} className="text-2xl tracking-[0.28em] uppercase" style={{ fontFamily: SERIF, fontWeight: 500 }}>{d.name}</button>
           <nav aria-label="Sections" className="hidden items-center gap-10 text-[12px] uppercase tracking-[0.3em] md:flex">
-            {links.map(([l, id]) => <button key={id} type="button" onClick={() => go(id)} className="opacity-80 transition hover:opacity-100">{l}</button>)}
+            {linksBase.slice(0, -1).map(([l, id]) => <button key={id} type="button" onClick={() => go(id)} className="opacity-80 transition hover:opacity-100">{l}</button>)}<MoreMenu items={sup.nav} onGo={go} buttonClass="opacity-80 transition hover:opacity-100" panelStyle={{ background: '#000000', color: '#EDE9E3' }} />{linksBase.slice(-1).map(([l, id]) => <button key={id} type="button" onClick={() => go(id)} className="opacity-80 transition hover:opacity-100">{l}</button>)}
           </nav>
           <button type="button" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} onClick={() => setMenu(!menu)} className="md:hidden">{menu ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}</button>
         </div>
@@ -108,7 +113,7 @@ export const PhotoFullscreen: React.FC<PortfolioTemplateProps> = (props) => {
       )}
 
       {/* Contact */}
-      <BackgroundBlock d={d} id="ph-background" theme={{ text: '#FFFFFF', muted: 'rgba(255,255,255,.55)', border: 'rgba(255,255,255,.1)', accent: '#EDE9E3', font: SERIF }} />
+      {sup.node}
 
       <section id="ph-contact" className="scroll-mt-4 border-t border-white/10 px-5 py-28 text-center sm:px-10">
         <PfReveal><p className="text-[12px] uppercase tracking-[0.4em] text-white/50">{d.available ? d.availabilityLabel : 'Enquiries'}</p></PfReveal>

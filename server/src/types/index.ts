@@ -220,6 +220,10 @@ export interface ClientRequirements {
   ngoArchetype?: NGOArchetype;
   portfolioArchetype?: PortfolioArchetype;
   portfolioData?: PortfolioWebsiteData;
+  /** Section visibility and order chosen in the Content Manager (never deletes data). */
+  contentLayout?: { hidden: string[]; order: string[] };
+  /** Content no engine has a field for, rendered as sections in the selected design's style. */
+  customSections?: Array<{ id: string; title: string; body: string; images?: string[]; links?: Array<{ label: string; url: string }> }>;
   subcategory?: string;
   customCategoryName?: string;
   organizationType?: OrganizationType;
@@ -484,6 +488,10 @@ export interface GeneratedWebsite {
    * Used by developer, designer, photographer, 3D artist, academic, and personal brand templates.
    */
   portfolioData?: PortfolioWebsiteData;
+  /** Section visibility and order chosen in the Content Manager (never deletes data). */
+  contentLayout?: { hidden: string[]; order: string[] };
+  /** Content no engine has a field for, rendered as sections in the selected design's style. */
+  customSections?: Array<{ id: string; title: string; body: string; images?: string[]; links?: Array<{ label: string; url: string }> }>;
 }
 
 export interface Tenant {
@@ -513,6 +521,10 @@ export interface ProjectRevision {
   createdByAdminId: string;
   changelogNotes?: string;
   createdAt: string;
+  /** Requirements snapshot at this revision (absent on revisions made before schema v6). */
+  requirements?: ClientRequirements;
+  /** How the revision was made; 'content_edit' revisions may be coalesced by the same editor. */
+  kind?: 'generate' | 'content_edit' | 'variation' | 'rollback';
 }
 
 export interface CommercialScopeItem {
@@ -656,6 +668,8 @@ export interface PublishingPreflightResult {
     isBundleAvailable?: boolean;
   };
   blockers: string[];
+  /** Advisory content completeness (never blocks publishing). */
+  content?: { status: 'complete' | 'warnings' | 'incomplete'; problems: string[]; warnings: string[] };
   /** Slug and URL the site will be published under. */
   siteSlug?: string;
   siteUrl?: string;

@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, normalizeSports } from '../../kit/data';
 import { DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, mapsUrl, scrollToId, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;500;600;700&display=swap';
 const SERIF = '"DM Serif Display", Georgia, serif';
@@ -14,7 +16,9 @@ export const LearnAndPlay: React.FC<SportsTemplateProps> = (props) => {
   const teal = d.brand.primary || '#0B5A56';
   const rose = d.brand.accent || '#F0457A';
   const [lb, setLb] = useState<number | null>(null);
-  const toc = ([d.has.about && ['Our approach', 'lp-about'], d.has.programmes && ['What children learn', 'lp-learn'], d.has.batches && ['When we meet', 'lp-when'], d.has.staff && ['Who teaches', 'lp-who'], d.has.facilities && ['Where', 'lp-where'], d.has.admission && ['Joining', 'lp-join'], d.has.achievements && ['Milestones', 'lp-milestones'], d.has.news && ['Notes', 'lp-notes'], ['Contact', 'lp-contact']].filter(Boolean) as [string, string][]);
+  const tocBase = ([d.has.about && ['Our approach', 'lp-about'], d.has.programmes && ['What children learn', 'lp-learn'], d.has.batches && ['When we meet', 'lp-when'], d.has.staff && ['Who teaches', 'lp-who'], d.has.facilities && ['Where', 'lp-where'], d.has.admission && ['Joining', 'lp-join'], d.has.achievements && ['Milestones', 'lp-milestones'], d.has.news && ['Notes', 'lp-notes'], ['Contact', 'lp-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'learn-and-play', { head: SERIF, body: SANS, bg: '#F5FBF9', fg: '#0F2E2C', primary: teal, accent: rose, surface: '#FFFFFF', shape: { radius: '1rem', card: 'raised', headingWeight: 400, headingSize: 2.25, eyebrow: 'none', alternate: false, width: '48rem' } });
+  const toc = withSupplementNav(tocBase, sup.nav);
   const h2 = 'text-3xl sm:text-4xl';
   const sec = 'scroll-mt-6 border-t border-[#0F2E2C]/15 py-14';
   const label = 'text-xs font-bold uppercase tracking-[0.25em]';
@@ -51,6 +55,7 @@ export const LearnAndPlay: React.FC<SportsTemplateProps> = (props) => {
         {d.has.gallery && <section className={sec}><ul className="grid grid-cols-2 gap-3">{d.photos.slice(0, 6).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden rounded-xl"><SmartImg src={p.src} seed={p.id} kind="court" palette="mint" alt={p.caption} className="aspect-[4/3] w-full object-cover transition duration-500 hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
         {d.has.news && <section id="lp-notes" className={sec}><h2 className={h2} style={{ fontFamily: SERIF, color: teal }}>Notes from the school</h2><ul className="mt-6 space-y-6">{d.news.slice(0, 3).map((n) => <li key={n.id}><div className={label} style={{ color: rose }}>{fmtDate(n.date)}</div><h3 className="mt-1 text-xl" style={{ fontFamily: SERIF }}>{n.title}</h3>{n.summary && <p className="mt-1 leading-7 text-[#0F2E2C]/80">{n.summary}</p>}</li>)}</ul></section>}
 
+        {sup.node}
         <section id="lp-contact" className={`${sec} pb-20`}><h2 className={h2} style={{ fontFamily: SERIF, color: teal }}>Get in touch</h2><div className="mt-5 space-y-1.5 text-lg">{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-4" itemClass="inline-flex items-center gap-2 rounded-full border border-[#0F2E2C]/25 px-4 py-1.5 text-sm hover:bg-white" />}
           <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} topics={['Arrange a trial lesson', 'Ask a question']} withPhone buttonStyle={{ background: teal }} cls={{ form: 'mt-8', input: 'w-full border-b-2 border-[#0F2E2C]/25 bg-transparent px-0 py-3 text-lg placeholder:text-[#0F2E2C]/45 focus:border-[#0B5A56] focus:outline-none', button: 'rounded-full px-8 py-3 text-base font-semibold text-white', note: 'text-base text-[#0F2E2C]/75' }} /></section>
         <footer className="border-t border-[#0F2E2C]/15 py-8 text-center text-sm text-[#0F2E2C]/60">© {new Date().getFullYear()} {d.name}</footer>

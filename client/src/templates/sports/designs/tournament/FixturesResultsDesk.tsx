@@ -3,6 +3,8 @@ import { Search } from 'lucide-react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, fmtDay, fmtRange, fmtTime, normalizeSports, scoreText } from '../../kit/data';
 import { Bracket, DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, StandingsTable, mapsUrl, scrollToId, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap';
 const SANS = '"IBM Plex Sans", system-ui, sans-serif';
@@ -22,7 +24,9 @@ export const FixturesResultsDesk: React.FC<SportsTemplateProps> = (props) => {
   const teamNames = useMemo(() => Array.from(new Set(all.flatMap((f) => [f.homeName, f.awayName]))).sort(), [all]);
   const rows = all.filter((f) => (status === 'all' || (status === 'played' ? f.completed : !f.completed)) && (!teamName || f.homeName === teamName || f.awayName === teamName) && (!q || `${f.homeName} ${f.awayName} ${f.venue || ''} ${f.round || ''}`.toLowerCase().includes(q.toLowerCase())));
   const box = 'border border-white/10 bg-[#062B2B]';
-  const nav = ([all.length > 0 && ['Desk', 'fd-desk'], d.has.standings && ['Tables', 'fd-tables'], d.has.bracket && ['Bracket', 'fd-bracket'], (d.has.venues || d.has.rules) && ['Info', 'fd-info'], d.has.news && ['News', 'fd-news'], ['Contact', 'fd-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([all.length > 0 && ['Desk', 'fd-desk'], d.has.standings && ['Tables', 'fd-tables'], d.has.bracket && ['Bracket', 'fd-bracket'], (d.has.venues || d.has.rules) && ['Info', 'fd-info'], d.has.news && ['News', 'fd-news'], ['Contact', 'fd-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'fixtures-results-desk', { head: SANS, body: SANS, bg: '#041C1C', fg: '#EAFFF9', primary: mint, accent: mint, surface: '#072828', onPrimary: '#041C1C', shape: { radius: '0.5rem', card: 'outline', headingWeight: 700, headingSize: 2, eyebrow: 'mono', mono: MONO, alternate: true } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const inp = 'rounded-md border border-white/20 bg-[#041C1C] px-3 py-2 text-sm text-[#EAFFF9] placeholder:text-white/40 focus:border-white/60 focus:outline-none';
 
   return (
@@ -67,6 +71,7 @@ export const FixturesResultsDesk: React.FC<SportsTemplateProps> = (props) => {
       {d.has.gallery && <section className="mx-auto max-w-7xl px-5 pb-14"><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden rounded-md"><SmartImg src={p.src} seed={p.id} kind="court" palette="mint" alt={p.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
       {d.has.sponsors && <section aria-label="Partners" className="border-y border-white/10 py-6"><ul className="mx-auto flex max-w-7xl flex-wrap justify-center gap-x-10 gap-y-2 px-5 text-sm uppercase tracking-widest text-white/40" style={{ fontFamily: MONO }}>{d.sponsors.map((s) => <li key={s.id}>{s.name}</li>)}</ul></section>}
 
+      {sup.node}
       <section id="fd-contact" className="scroll-mt-16 mx-auto grid max-w-7xl gap-8 px-5 py-16 lg:grid-cols-2">
         <div><h2 className="text-2xl font-bold">Contact</h2><div className="mt-4 space-y-1.5 text-white/80">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-4" itemClass="inline-flex items-center gap-2 rounded-md border border-white/20 px-3 py-1.5 text-xs hover:bg-white/10" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} buttonStyle={{ background: mint }} cls={{ input: `${inp} w-full`, button: 'rounded-md px-6 py-2.5 text-sm font-semibold text-[#041C1C]', note: 'text-sm text-white/70' }} />

@@ -2,42 +2,59 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { parseHTML } from 'linkedom';
 
 import { EVENT_TEMPLATES, getEventTemplateById, getEventTemplatesByCategory } from '../../../client/src/templates/event/registry.ts';
-import { ALL_EVENT_TEMPLATE_IDS, EVENT_CATEGORY_IDS, EVENT_TEMPLATE_IDS_BY_CATEGORY, isEventTemplateIdLite, categoryOfEventTemplate } from '../../../client/src/templates/event/ids.ts';
-import { bindTemplate, visibleText } from '../../../client/src/templates/ngo/engine/mapping.ts';
+import {
+  ALL_EVENT_TEMPLATE_IDS, EVENT_CATEGORY_IDS, EVENT_TEMPLATE_IDS_BY_CATEGORY, LEGACY_EVENT_TEMPLATE_IDS, DEFAULT_EVENT_TEMPLATE_ID,
+  isEventTemplateIdLite, categoryOfEventTemplate, resolveEventTemplateId
+} from '../../../client/src/templates/event/ids.ts';
+import { EVENT_SECTIONS } from '../../../client/src/templates/event/sections.ts';
+import { EVENT_GROUPS } from '../../../client/src/templates/event/kit/integration.ts';
 import { normalizeEvent } from '../../../client/src/templates/event/kit/data.ts';
 import { getEventDemoData, getMinimalEventData } from '../../../client/src/templates/event/demos/demoData.ts';
 import { emptyForm, buildRequirements, stepsFor, validateStep, validateAll, pruneBlank, mergeDraft } from '../../../client/src/components/admin/event-intake/model.ts';
 import {
-  EVENT_TEMPLATE_IDS_BY_CATEGORY as SERVER_IDS, ALL_EVENT_TEMPLATE_IDS as SERVER_ALL, EVENT_CATEGORY_IDS as SERVER_CATEGORIES, validateEventFields,
-  eventCategoryForTemplate, isEventLibraryTemplate, isEventReqs
+  EVENT_TEMPLATE_IDS_BY_CATEGORY as SERVER_IDS, ALL_EVENT_TEMPLATE_IDS as SERVER_ALL, EVENT_CATEGORY_IDS as SERVER_CATEGORIES, RETIRED_EVENT_TEMPLATE_IDS as SERVER_RETIRED,
+  validateEventFields, eventCategoryForTemplate, isEventLibraryTemplate, isEventReqs, resolveEventTemplateId as serverResolve, usesEventLibraryTemplate
 } from '../../src/services/eventCatalog.js';
 import { sanitizeWebsiteForPublic } from '../../src/services/publicSiteSanitizer.js';
 import { normalizeEventDataStrict } from '../../src/services/aiGenerator.js';
+import {
+  FORBIDDEN_NAME, HEX, assertDesignMatchesTokens, assertDistinct, assertFictionalDemo, assertPreviewImage, clientRoot, pascal, readDesign
+} from '../helpers/designLibrary.ts';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const clientRoot = path.resolve(here, '../../../client');
-const bundle = (id: string, file = '') => path.join(clientRoot, 'public/event-templates', id, file);
-const parse = (html: string) => parseHTML(html).document as unknown as Document;
-const ALLOWED_LICENSES = ['MIT', 'Apache-2.0', 'BSD-3-Clause', 'ISC', 'CC0-1.0', 'CC-BY-3.0', 'CC-BY-4.0'];
 const PAYMENT = /\b(card\s*number|cvv|upi|razorpay|stripe|paypal|checkout|pay\s*now|add\s*to\s*cart|ifsc|account\s*number)\b/i;
+const FOLDER = {
+  conference_seminar: 'conference', festival_concert: 'festival', corporate_business: 'corporate', exhibition_trade: 'exhibition',
+  wedding_private: 'wedding', award_ceremony: 'awards', launch_reveal: 'launch'
+} as const;
+/** The content groups each category's designs must render with their own components (everything else may be generated). */
+const SIGNATURE: Record<(typeof EVENT_CATEGORY_IDS)[number], string[][]> = {
+  conference_seminar: [['speakers'], ['schedule']],
+  festival_concert: [['speakers', 'schedule']],
+  corporate_business: [['schedule']],
+  exhibition_trade: [['exhibitors'], ['floorPlan', 'venue']],
+  wedding_private: [['story', 'about'], ['itinerary', 'schedule'], ['registry', 'hotels', 'venue']],
+  award_ceremony: [['awards']],
+  launch_reveal: [['product']]
+};
 const metaFor = (id: string) => {
   const t = getEventTemplateById(id)!;
   return { templateId: t.id, templateVersion: t.version, templateName: t.name, websiteCategory: t.category, selectedAt: new Date().toISOString(), designTokens: {} } as never;
 };
 
 describe('Event template library: registry and catalog', () => {
-  test('the seven fixed categories exist and registry, ids and server catalog agree exactly', () => {
+  test('the seven fixed categories each have eight designs, and registry, ids and server catalog agree exactly', () => {
     assert.deepEqual([...EVENT_CATEGORY_IDS], ['conference_seminar', 'festival_concert', 'corporate_business', 'exhibition_trade', 'wedding_private', 'award_ceremony', 'launch_reveal']);
     assert.deepEqual([...SERVER_CATEGORIES], [...EVENT_CATEGORY_IDS]);
+    assert.equal(ALL_EVENT_TEMPLATE_IDS.length, 56);
     assert.deepEqual([...EVENT_TEMPLATES.map((t) => t.id)].sort(), [...ALL_EVENT_TEMPLATE_IDS].sort());
     assert.deepEqual([...SERVER_ALL].sort(), [...ALL_EVENT_TEMPLATE_IDS].sort());
     for (const c of EVENT_CATEGORY_IDS) {
-      assert.deepEqual([...SERVER_IDS[c]].sort(), [...EVENT_TEMPLATE_IDS_BY_CATEGORY[c]].sort(), `server ids for ${c}`);
+      assert.equal(EVENT_TEMPLATE_IDS_BY_CATEGORY[c].length, 8, `${c} has eight designs`);
+      assert.deepEqual([...SERVER_IDS[c]], [...EVENT_TEMPLATE_IDS_BY_CATEGORY[c]], `server ids for ${c}`);
       assert.deepEqual(getEventTemplatesByCategory(c).map((t) => t.id).sort(), [...EVENT_TEMPLATE_IDS_BY_CATEGORY[c]].sort(), `registry for ${c}`);
+      assert.equal(DEFAULT_EVENT_TEMPLATE_ID[c], EVENT_TEMPLATE_IDS_BY_CATEGORY[c][0]);
     }
   });
 
@@ -47,7 +64,7 @@ describe('Event template library: registry and catalog', () => {
     const { ALL_CULTURAL_IDS } = await import('../../../client/src/templates/cultural/ids.ts') as { ALL_CULTURAL_IDS: string[] };
     const { ALL_SPORTS_IDS } = await import('../../../client/src/templates/sports/ids.ts').catch(() => ({ ALL_SPORTS_IDS: [] as string[] })) as { ALL_SPORTS_IDS?: string[] };
     const others = new Set([...ALL_NGO_TEMPLATE_IDS, ...ALL_CULTURAL_IDS, ...(ALL_SPORTS_IDS || [])]);
-    for (const id of ALL_EVENT_TEMPLATE_IDS) {
+    for (const id of [...ALL_EVENT_TEMPLATE_IDS, ...Object.keys(LEGACY_EVENT_TEMPLATE_IDS)]) {
       assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/);
       assert.ok(!others.has(id), `${id} collides with another engine`);
       assert.ok(isEventTemplateIdLite(id));
@@ -56,36 +73,90 @@ describe('Event template library: registry and catalog', () => {
     }
   });
 
-  test('every template is a real third-party template with a verified source, an allowed licence and nothing invented', () => {
-    for (const t of EVENT_TEMPLATES) {
-      const s = t.source;
-      assert.equal(s.kind, 'adapted', t.id);
-      assert.ok(ALLOWED_LICENSES.includes(s.license), `${t.id} licence ${s.license}`);
-      assert.match(s.repoUrl, /^https:\/\/github\.com\/[^/]+\/[^/]+$/, t.id);
-      assert.match(s.commit, /^[0-9a-f]{7,40}$/, `${t.id} commit`);
-      assert.match(s.retrievedAt, /^\d{4}-\d{2}-\d{2}$/);
-      assert.ok(s.copyright.length > 10 && s.author && s.name, `${t.id} attribution`);
-      assert.ok(s.sampleTokens.length >= 3, `${t.id} needs sample tokens for the leftover-content gate`);
-      assert.ok(s.changes.length > 0 && s.imageNote.length > 20);
-      assert.match(t.version, /^\d+\.\d+\.\d+$/);
-      assert.ok(t.pages.length >= 1 && t.highlights.length >= 3 && t.description.length > 60 && t.designStyle.length > 10);
-      assert.ok(!/lorem|untitled|placeholder/i.test(`${t.name} ${t.tagline} ${t.description}`), `${t.id} copy`);
-      if (s.license.startsWith('CC-BY')) assert.ok(s.requiredCredit?.text, `${t.id} needs its required credit recorded`);
+  test('retired first-library ids map to a real design of the same category, identically on client and server', () => {
+    assert.deepEqual({ ...SERVER_RETIRED }, { ...LEGACY_EVENT_TEMPLATE_IDS });
+    const formerCategory: Record<string, string> = {
+      'conference-shift26': 'conference_seminar', 'festival-ondo': 'festival_concert', 'festival-cutshort': 'festival_concert', 'exhibition-nocturna': 'exhibition_trade',
+      'exhibition-wrenfield': 'exhibition_trade', 'wedding-evermore': 'wedding_private', 'launch-aube': 'launch_reveal'
+    };
+    assert.deepEqual(Object.keys(LEGACY_EVENT_TEMPLATE_IDS).sort(), Object.keys(formerCategory).sort());
+    for (const [old, now] of Object.entries(LEGACY_EVENT_TEMPLATE_IDS)) {
+      assert.ok((ALL_EVENT_TEMPLATE_IDS as readonly string[]).includes(now), `${old} maps to a current design`);
+      assert.equal(resolveEventTemplateId(old), now);
+      assert.equal(serverResolve(old), now);
+      assert.equal(categoryOfEventTemplate(old), formerCategory[old], `${old} stays in its category`);
+      assert.equal(getEventTemplateById(old)?.id, now, 'the registry resolves a stored retired id');
+      assert.ok(usesEventLibraryTemplate({ selectedTemplate: { templateId: old } } as never), `${old} keeps the strict library path`);
+      assert.equal(validateEventFields({ eventCategory: formerCategory[old], selectedTemplate: { templateId: old } } as never, 'event'), null, `${old} is accepted for a stored project`);
+    }
+    for (const bad of ['nope', '', 'ngo_impact', 'summit_keynote', 'Summit-Keynote']) {
+      assert.equal(resolveEventTemplateId(bad), undefined, bad);
+      assert.equal(serverResolve(bad), undefined, bad);
+      assert.equal(getEventTemplateById(bad), undefined, bad);
     }
   });
 
-  test('each template ships its own LICENSE (matching the declared licence), CREDITS, mapping and a real preview image', () => {
+  test('every template has complete metadata, a real screenshot and an original-source record', () => {
     for (const t of EVENT_TEMPLATES) {
-      for (const f of ['index.html', 'LICENSE', 'CREDITS.md', 'mapping.json']) assert.ok(fs.existsSync(bundle(t.id, f)), `${t.id}/${f}`);
-      const lic = fs.readFileSync(bundle(t.id, 'LICENSE'), 'utf8');
-      if (t.source.license === 'MIT') assert.match(lic, /Permission is hereby granted, free of charge/, t.id);
-      if (t.source.license === 'Apache-2.0') assert.match(lic, /Apache License/, t.id);
-      assert.ok(lic.includes(t.source.copyright.replace(/^Copyright \(c\) /, '').split(' (')[0]), `${t.id} copyright line matches LICENSE`);
-      const credits = fs.readFileSync(bundle(t.id, 'CREDITS.md'), 'utf8');
-      assert.ok(credits.includes(t.source.repoUrl) && credits.includes(t.source.license), `${t.id} CREDITS names the source and licence`);
-      const img = path.join(clientRoot, 'public', t.previewImage);
-      assert.ok(fs.existsSync(img) && fs.statSync(img).size > 20_000, `${t.id} preview image`);
-      assert.ok(Array.isArray(JSON.parse(fs.readFileSync(bundle(t.id, 'mapping.json'), 'utf8')).rules));
+      assert.ok(t.name.length > 3 && !FORBIDDEN_NAME.test(t.name), `${t.id}: descriptive name`);
+      assert.ok(t.description.length > 80 && t.tagline && t.designStyle.length > 10 && t.designDirection && t.badge, `${t.id}: copy`);
+      assert.ok(!/lorem|untitled|placeholder/i.test(`${t.name} ${t.tagline} ${t.description}`), `${t.id} copy`);
+      assert.ok(t.highlights.length >= 4, `${t.id}: highlights`);
+      for (const k of ['primaryColor', 'accentColor', 'background', 'textColor', 'secondaryColor'] as const) assert.match(t.tokens[k], HEX, `${t.id}: ${k}`);
+      assert.match(t.version, /^\d+\.\d+\.\d+$/);
+      assert.equal(t.animation.reducedMotion, 'static', `${t.id}: reduced motion handled`);
+      assert.equal(t.source.kind, 'original', `${t.id}: original implementation (no third-party code)`);
+      assert.ok(t.source.inspiration.length > 0, `${t.id}: inspiration recorded`);
+      assert.match(t.source.note, /SIL Open Font License/, `${t.id}: fonts are recorded as OFL`);
+      assert.equal(t.categoryLabel.length > 3, true);
+      assertPreviewImage(t.id, t.previewImage, 'event-templates');
+    }
+  });
+
+  test('declared sections are the design’s own sections, and each category’s signature content is native', () => {
+    for (const t of EVENT_TEMPLATES) {
+      assert.deepEqual(t.sections.map((s) => s.id), EVENT_SECTIONS[t.id].map(([g]) => g), `${t.id}: registry sections come from sections.ts`);
+      assert.equal(new Set(t.sections.map((s) => s.id)).size, t.sections.length, `${t.id}: no duplicate sections`);
+      assert.deepEqual(t.pages, ['Home', ...t.sections.map((s) => s.label), 'Contact']);
+      for (const anyOf of SIGNATURE[t.category]) {
+        assert.ok(anyOf.some((g) => t.sections.some((s) => s.id === g)), `${t.id}: renders one of ${anyOf.join('/')} natively`);
+      }
+    }
+  });
+
+  test('each template has its own design identity: no two share a font pairing, a palette, a name or a direction', () => {
+    assertDistinct(EVENT_TEMPLATES);
+    assert.ok(new Set(EVENT_TEMPLATES.map((t) => t.tokens.headingFont)).size >= 50, 'heading faces are varied');
+  });
+
+  test('every design file exists in its category folder, is wired by the dispatcher and loads exactly the fonts and colours its tokens declare', () => {
+    const dispatcher = fs.readFileSync(path.join(clientRoot, 'src/templates/event/EventTemplateDispatcher.tsx'), 'utf8');
+    for (const [c, folder] of Object.entries(FOLDER)) assert.ok(dispatcher.includes(`${c}: '${folder}'`), `dispatcher maps ${c} to ${folder}`);
+    for (const t of EVENT_TEMPLATES) {
+      const d = readDesign('event', FOLDER[t.category], t.id);
+      assertDesignMatchesTokens(t.id, d, t.tokens, pascal(t.id), /useEventView\(props\)/);
+      assert.ok(d.src.includes(`const id = '${t.id}'`) || d.src.includes(`id="${t.id}"`), `${t.id}: section ids are prefixed with its own id`);
+      assert.match(d.src, /<EventDesign\b/, `${t.id}: renders through the shared page (nav, supplements, contact, footer)`);
+    }
+    const files = fs.readdirSync(path.join(clientRoot, 'src/templates/event/designs'), { recursive: true }).filter((f) => String(f).endsWith('.tsx'));
+    assert.equal(files.length, 56, 'one file per design, nothing left over');
+  });
+
+  test('the retired HTML-bundle engine and its files are gone; the shared code no longer references them', () => {
+    for (const rel of ['public/event-templates', 'public/ngo-templates', 'src/templates/event/engine', 'src/templates/ngo/engine', 'src/templates/event/EventBundleFrame.tsx', 'src/templates/ngo/NgoBundleFrame.tsx']) {
+      assert.ok(!fs.existsSync(path.join(clientRoot, rel)), `${rel} was removed`);
+    }
+    for (const old of Object.keys(LEGACY_EVENT_TEMPLATE_IDS)) assert.ok(!fs.existsSync(path.join(clientRoot, 'public/images/event-templates', `${old}.jpg`)), `${old}.jpg was removed`);
+    const live = ['src/templates/event/EventLiveFrame.tsx', 'src/templates/event/PreviewPage.tsx', 'src/templates/event/EventTemplateDispatcher.tsx', 'src/components/admin/TenantWebsiteRenderer.tsx']
+      .map((f) => fs.readFileSync(path.join(clientRoot, f), 'utf8')).join('\n');
+    assert.ok(!/BundleFrame|bindTemplate|event-templates\/|mapping\.json/.test(live), 'nothing renders through the retired engine');
+  });
+
+  test('demo content is fictional and carries the template’s own name', () => {
+    for (const t of EVENT_TEMPLATES) {
+      const demo = t.getDemoData();
+      assertFictionalDemo(t.id, demo.eventData);
+      assert.equal(demo.requirements.selectedTemplate?.templateId, t.id, `${t.id}: demo selects itself`);
     }
   });
 
@@ -99,107 +170,41 @@ describe('Event template library: registry and catalog', () => {
     assert.ok(validateEventFields({ eventCategory: other, selectedTemplate: { templateId: first.id } } as never, 'event'), 'wrong category');
     assert.ok(validateEventFields({ selectedTemplate: { templateId: first.id } } as never, 'event', other), 'wrong stored category');
     assert.ok(validateEventFields({ eventCategory: 'garden_party' } as never, 'event'), 'unknown category');
+    assert.ok(validateEventFields({ eventCategory: 'launch_reveal', selectedTemplate: { templateId: 'conference-shift26' } } as never, 'event'), 'a retired id keeps its category');
     assert.equal(validateEventFields({ selectedTemplate: { templateId: 'some-sports-template' } } as never, 'sports_club'), null, 'other engines are not judged here');
     assert.equal(isEventReqs({ category: 'event' }), true);
     assert.equal(isEventReqs({ category: 'sports_club' }), false);
   });
 });
 
-describe('Event template library: bundles are safe and self-contained', () => {
-  for (const t of EVENT_TEMPLATES) {
-    const html = () => fs.readFileSync(bundle(t.id, 'index.html'), 'utf8');
-
-    test(`${t.id}: no analytics, trackers, ad or CDN scripts and no external script files`, () => {
-      const h = html();
-      assert.ok(!/<script[^>]+\ssrc=/i.test(h), 'external script');
-      assert.ok(!/google-analytics|googletagmanager|gtag\(|fbq\(|hotjar|segment\.com|doubleclick|adsbygoogle|mixpanel/i.test(h), 'tracker');
-      assert.ok(!/gsap/i.test(h), 'GSAP is not admitted (its licence restricts use in website builders)');
-    });
-
-    test(`${t.id}: the page needs no files beside it except its own bundled images`, () => {
-      const doc = parse(html());
-      doc.querySelectorAll('link[rel="stylesheet"]').forEach((l) => assert.match(l.getAttribute('href') || '', /^https:\/\/fonts\.googleapis\.com\//, 'only Google Fonts may be linked'));
-      doc.querySelectorAll('img[src], source[src]').forEach((i) => {
-        const src = i.getAttribute('src') || '';
-        assert.ok(/^(https:|data:)/.test(src) || src.startsWith(`/event-templates/${t.id}/`), `unexpected image path ${src}`);
-        if (src.startsWith('/')) assert.ok(fs.existsSync(path.join(clientRoot, 'public', src)), `missing bundled file ${src}`);
-      });
-    });
-
-    test(`${t.id}: mapping resolves against the page (every rule selector is valid and finds something unless it is optional)`, () => {
-      const m = JSON.parse(fs.readFileSync(bundle(t.id, 'mapping.json'), 'utf8')) as { rules: Array<{ sel: string }> };
-      const doc = parse(html());
-      let dead = 0;
-      for (const r of m.rules) { let n = 0; try { n = doc.querySelectorAll(r.sel).length; } catch { assert.fail(`invalid selector ${r.sel}`); } if (!n) dead++; }
-      assert.ok(dead <= Math.ceil(m.rules.length * 0.1), `${t.id}: ${dead} of ${m.rules.length} rules match nothing in the page`);
-    });
-
-    for (const [label, getData] of [['rich', getEventDemoData], ['minimal', getMinimalEventData]] as const) {
-      test(`${t.id}: live mode with ${label} data keeps no upstream sample content and no forms, payment words or external hosts`, () => {
-        const mapping = JSON.parse(fs.readFileSync(bundle(t.id, 'mapping.json'), 'utf8'));
-        const view = normalizeEvent({ eventData: getData(t.category), requirements: {}, isDemo: true }, 'http://localhost');
-        const out = bindTemplate(html(), mapping, view, parse);
-        const text = visibleText(out, parse);
-        for (const token of t.source.sampleTokens) assert.ok(!text.includes(token), `${t.id} (${label}) still shows upstream sample word "${token}"`);
-        assert.ok(!/<form[\s>]/i.test(out), 'form survived');
-        assert.ok(!PAYMENT.test(text), `payment wording in ${label} output: ${(text.match(PAYMENT) || [])[0]}`);
-        assert.ok(!/images\.unsplash\.com/.test(out), 'upstream stock photo still referenced in live output');
-        assert.ok(!/<script[^>]+\ssrc=/i.test(out));
-        assert.ok(!/lorem ipsum/i.test(text));
-        assert.ok(text.includes(view.name) || (view.wedding.coupleNames && text.includes(view.wedding.coupleNames)), `${t.id} (${label}) must show the event's name`);
-        assert.ok(out.includes(view.email), `${t.id} (${label}) must carry the contact email (as text or a mailto link)`);
-        // every external link opens in its own tab; nothing links to a javascript: url
-        const doc = parse(out);
-        doc.querySelectorAll('a[href^="http"]').forEach((a) => assert.equal(a.getAttribute('target'), '_blank', 'outside link must open in a new tab'));
-        assert.ok(!/href=["']\s*javascript/i.test(out));
-      });
-    }
-
-    test(`${t.id}: the page shows the organiser's name and escapes markup typed into any field`, () => {
-      const mapping = JSON.parse(fs.readFileSync(bundle(t.id, 'mapping.json'), 'utf8'));
-      const data = getEventDemoData(t.category);
-      data.profile.name = 'Alpha <img src=x onerror=alert(1)> Summit';
-      data.profile.tagline = '"><script>alert(2)</script>';
-      data.profile.organizerEmail = 'x@example.org';
-      if (data.weddingStory) data.weddingStory.partnerOne = 'Alpha <b onmouseover=alert(3)>';
-      const view = normalizeEvent({ eventData: data, requirements: {}, isDemo: true }, 'http://localhost');
-      const out = bindTemplate(html(), mapping, view, parse);
-      const doc = parse(out);
-      assert.equal(doc.querySelectorAll('img[onerror]').length, 0, 'injected element');
-      assert.equal(doc.querySelectorAll('[onmouseover]').length, 0, 'injected handler');
-      assert.ok(![...doc.querySelectorAll('script')].some((s) => /alert\(2\)/.test(s.textContent || '')), 'injected script');
-      assert.ok(visibleText(out, parse).includes('Alpha'), 'name is shown');
-    });
-  }
-});
-
 describe('Event engine: source rules and safety', () => {
   const read = (p: string) => fs.readFileSync(path.join(clientRoot, p), 'utf8');
   const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '');
 
-  test('engine never assigns HTML strings and the frame is sandboxed without same-origin access', () => {
-    const engine = read('src/templates/ngo/engine/mapping.ts') + read('src/templates/event/engine/render.ts');
-    assert.ok(!/\.innerHTML\s*=|insertAdjacentHTML|document\.write/.test(engine), 'engine must use text/attribute APIs only');
-    const src = read('src/templates/event/EventBundleFrame.tsx');
-    assert.match(src, /sandbox=/);
-    assert.ok(!/allow-same-origin/.test(stripComments(src)), 'the frame must not grant same-origin access');
-    assert.match(read('src/templates/event/EventLiveFrame.tsx'), /EventBundleFrame/, 'live frame renders through the sandboxed frame');
-  });
-
-  test('unsafe URLs typed by a client never reach href or src', () => {
-    for (const t of EVENT_TEMPLATES) {
-      const mapping = JSON.parse(fs.readFileSync(bundle(t.id, 'mapping.json'), 'utf8'));
-      const data = getEventDemoData(t.category);
+  test('unsafe URLs typed by a client never reach the view the designs render from', () => {
+    for (const c of EVENT_CATEGORY_IDS) {
+      const data = getEventDemoData(c);
       data.profile.socialLinks = { instagram: 'javascript:alert(3)', facebook: 'data:text/html,<b>x</b>' } as never;
       data.tickets.forEach((k) => { k.registrationUrl = 'javascript:alert(1)'; });
-      const out = bindTemplate(fs.readFileSync(bundle(t.id, 'index.html'), 'utf8'), mapping, normalizeEvent({ eventData: data, requirements: {}, isDemo: true }, 'http://localhost'), parse);
-      assert.ok(!/(href|src)=["']\s*(javascript|data:text)/i.test(out), t.id);
+      data.speakers.forEach((s) => { s.photoUrl = 'javascript:alert(4)'; });
+      const view = JSON.stringify(normalizeEvent({ eventData: data, requirements: {}, isDemo: true }));
+      assert.ok(!/javascript:|data:text/i.test(view), `${c}: unsafe URL survived normalisation`);
     }
   });
 
-  test('catalog, engine and intake carry no payment machinery', () => {
-    for (const f of ['src/templates/event/registry.ts', 'src/templates/event/kit/data.ts', 'src/components/admin/event-intake/model.ts', 'src/components/admin/event-intake/steps.tsx']) {
-      assert.ok(!/razorpay|stripe|paypal|checkout|\bupi\b|ifsc|cardNumber/i.test(stripComments(read(f))), `${f} mentions payment machinery`);
+  test('a minimal event keeps every group empty: nothing is invented to fill a design', () => {
+    for (const c of EVENT_CATEGORY_IDS) {
+      const v = normalizeEvent({ eventData: getMinimalEventData(c), requirements: {} });
+      const on = EVENT_GROUPS.filter((g) => (v.has as Record<string, boolean>)[g]);
+      assert.deepEqual(on, [], `${c}: groups switched on with no data: ${on.join(', ')}`);
+    }
+  });
+
+  test('catalog, kit, designs and intake carry no payment machinery', () => {
+    const designs = fs.readdirSync(path.join(clientRoot, 'src/templates/event/designs'), { recursive: true }).filter((f) => String(f).endsWith('.tsx')).map((f) => `src/templates/event/designs/${String(f).replace(/\\/g, '/')}`);
+    for (const f of ['src/templates/event/registry.ts', 'src/templates/event/kit/data.ts', 'src/templates/event/kit/design.tsx', 'src/templates/event/kit/integration.ts', 'src/components/admin/event-intake/model.ts', 'src/components/admin/event-intake/steps.tsx', ...designs]) {
+      // Payment integrations, not words: "hazard-stripe" in a design description is fine, a Stripe SDK or a checkout flow is not.
+      assert.ok(!/razorpay|paypal|@stripe|stripe\.com|Stripe\(|\bcheckout\b|\bupi\b|ifsc|cardNumber/i.test(stripComments(read(f))), `${f} mentions payment machinery`);
     }
   });
 });

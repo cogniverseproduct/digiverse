@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import type { SportsTemplateProps } from '../../types';
 import { batchesByDay, fmtDate, normalizeSports } from '../../kit/data';
 import { DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, SpReveal, mapsUrl, scrollToId, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Anton&family=Roboto+Condensed:wght@400;500;700&display=swap';
 const HEAVY = 'Anton, Impact, sans-serif';
@@ -15,7 +17,9 @@ export const PitchAcademy: React.FC<SportsTemplateProps> = (props) => {
   const [lb, setLb] = useState<number | null>(null);
   const path = useMemo(() => (d.ageGroups.length ? d.ageGroups : Array.from(new Set(d.programmes.map((p) => p.ageGroup).filter(Boolean)))), [d]);
   const week = batchesByDay(d.batches);
-  const nav = ([d.has.programmes && ['Programmes', 'pi-programmes'], path.length > 0 && ['Pathway', 'pi-path'], d.has.staff && ['Coaches', 'pi-coaches'], d.has.batches && ['Sessions', 'pi-sessions'], d.has.facilities && ['Pitches', 'pi-pitches'], d.has.admission && ['Join', 'pi-join'], ['Contact', 'pi-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([d.has.programmes && ['Programmes', 'pi-programmes'], path.length > 0 && ['Pathway', 'pi-path'], d.has.staff && ['Coaches', 'pi-coaches'], d.has.batches && ['Sessions', 'pi-sessions'], d.has.facilities && ['Pitches', 'pi-pitches'], d.has.admission && ['Join', 'pi-join'], ['Contact', 'pi-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'pitch-academy', { head: HEAVY, body: SANS, bg: '#06210F', fg: '#EFFFF4', primary: mint, accent: mint, surface: '#0A2E16', onPrimary: '#06210F', shape: { radius: '0px', card: 'filled', headingCase: 'uppercase', headingWeight: 400, headingSize: 3, eyebrow: 'caps', alternate: true, rule: 'thick' } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const h2 = 'text-5xl uppercase leading-none sm:text-7xl';
 
   return (
@@ -57,6 +61,7 @@ export const PitchAcademy: React.FC<SportsTemplateProps> = (props) => {
       {d.has.gallery && <section className="mx-auto max-w-7xl px-5 pb-20"><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden"><SmartImg src={p.src} seed={p.id} kind="pitch" palette="turf" alt={p.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
       {d.has.news && <section className="mx-auto max-w-7xl px-5 pb-20"><h2 className={h2} style={{ fontFamily: HEAVY }}>News</h2><div className="mt-8 grid gap-5 md:grid-cols-3">{d.news.slice(0, 3).map((n) => <article key={n.id} className="border-2 border-white/15"><SmartImg src={n.image} seed={n.title} kind="pitch" palette="turf" alt="" className="aspect-video w-full object-cover" /><div className="p-5"><div className="text-xs font-bold uppercase tracking-widest" style={{ color: mint }}>{fmtDate(n.date)}</div><h3 className="mt-1 text-lg font-bold leading-snug">{n.title}</h3></div></article>)}</div></section>}
 
+      {sup.node}
       <section id="pi-contact" className="scroll-mt-16 border-t-4 py-20" style={{ borderColor: mint }}><div className="mx-auto grid max-w-7xl gap-10 px-5 lg:grid-cols-2">
         <div><h2 className={h2} style={{ fontFamily: HEAVY }}>Get a <span style={{ color: mint }}>trial</span></h2><div className="mt-6 space-y-1.5 text-lg">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 border-2 border-white/25 px-4 py-2 text-xs font-bold uppercase tracking-widest hover:bg-white/10" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} topics={['Book a trial', 'Programme question', 'Fees', 'Other']} withPhone buttonStyle={{ background: mint }} cls={{ input: 'w-full border-2 border-white/20 bg-black/30 px-4 py-3 text-base placeholder:text-white/40 focus:border-white/60 focus:outline-none', button: 'px-8 py-3 text-lg font-bold uppercase tracking-widest text-[#06210F]', note: 'text-base text-white/80' }} />

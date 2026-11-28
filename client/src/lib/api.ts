@@ -553,6 +553,26 @@ export const api = {
     return data.project;
   },
 
+  /**
+   * Content Manager save: merges the edited groups into the stored data (groups not sent are kept), regenerates with the same
+   * template and records a revision. Authorised on the server for the project's own Tenant Admin and for the Super Admin.
+   */
+  async updateContent(projectId: string, body: {
+    engineData?: Record<string, unknown>;
+    requirements?: Record<string, unknown>;
+    contentLayout?: { hidden: string[]; order: string[] };
+    customSections?: unknown[];
+  }): Promise<{ project: ClientProject; changed: string[]; revisionId?: string; mediaErrors?: string[] }> {
+    return fetchWithAuth(`/api/projects/${projectId}/content`, {
+      method: 'PATCH',
+      body: JSON.stringify(body)
+    });
+  },
+
+  async getCompleteness(projectId: string): Promise<{ report: any }> {
+    return fetchWithAuth(`/api/projects/${projectId}/completeness`);
+  },
+
   async saveSportsData(projectId: string, sportsData: any): Promise<{ project: ClientProject; sportsData: any }> {
     return fetchWithAuth(`/api/projects/${projectId}/sports-data`, {
       method: 'PATCH',
@@ -768,6 +788,14 @@ export const api = {
       };
       reader.onerror = () => reject(new Error('Failed to read file from disk.'));
       reader.readAsDataURL(file);
+    });
+  },
+
+  /** Checks a pasted Google Drive image link on the server and returns the signed proxy URL to store. */
+  async resolveDriveImage(url: string): Promise<{ success: boolean; url: string; name: string; mimeType: string }> {
+    return fetchWithAuth('/api/media/drive/image', {
+      method: 'POST',
+      body: JSON.stringify({ url })
     });
   },
 

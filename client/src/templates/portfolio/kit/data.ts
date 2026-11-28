@@ -1,5 +1,9 @@
 import type { PortfolioTemplateProps } from '../types';
 import { art, type ArtKind, type PaletteName } from './art';
+import { playlistId } from '../../sports/kit/data';
+import { readLayout, hideGroups, type ContentLayout } from '../../shared/integration/layout';
+import { readCustomSections, type CustomSection } from '../../shared/integration/custom';
+import { PORTFOLIO_HIDE } from './hide';
 
 /**
  * Turns the loosely-typed PortfolioWebsiteData (many optional / duplicate fields) into one stable shape
@@ -16,7 +20,7 @@ export interface NProject {
 }
 export interface NExp {
   id: string; role: string; company: string; location?: string; period: string; current: boolean;
-  description: string; highlights: string[]; tech: string[];
+  description: string; highlights: string[]; tech: string[]; companyUrl?: string;
 }
 export interface NEdu { id: string; degree: string; institution: string; location?: string; year?: string; honors?: string }
 export interface NPub { id: string; title: string; venue?: string; year?: string; url?: string; authors: string[]; abstract?: string; bibtex?: string; type?: string; doi?: string }
@@ -26,17 +30,20 @@ export interface NStat { value: string; label: string }
 /** An award or a certification, flattened so templates can list them together. */
 export interface NRecognition { id: string; title: string; issuer?: string; year?: string; url?: string; description?: string; kind: 'award' | 'certification' }
 export interface NVideo { id: string; url: string; embed: string; thumb: string; title: string }
-export interface NPhoto { id: string; src: string; title: string; category: string; ratio: number }
+/** A video link that cannot be embedded safely (any host other than YouTube, Vimeo or Google Drive): shown as a link. */
+export interface NVideoLink { url: string; title: string }
+/** `fromProject`: a project's own image, already shown with that project (photo-led designs still show it in their gallery). */
+export interface NPhoto { id: string; src: string; title: string; category: string; ratio: number; fromProject?: boolean }
 
 export interface NormalizedPortfolio {
-  name: string; firstName: string; initials: string; title: string; headline: string; bio: string; story?: string;
+  name: string; firstName: string; initials: string; title: string; headline: string; bio: string; story?: string; statement?: string;
   avatar: string; hasRealAvatar: boolean; cover: string; location?: string; email?: string; phone?: string;
   available: boolean; availabilityLabel: string; years?: number; company?: string; role?: string; cta: string;
   interests: string[]; socials: NSocial[];
   skills: NSkill[]; skillGroups: { name: string; items: NSkill[] }[];
   projects: NProject[]; featuredProjects: NProject[]; projectCategories: string[];
   experience: NExp[]; education: NEdu[]; publications: NPub[]; services: NService[]; testimonials: NTestimonial[];
-  videos: NVideo[];
+  videos: NVideo[]; videoLinks: NVideoLink[];
   photos: NPhoto[];
   /** Up to three headline numbers. Derived from the client's own content (see below). */
   stats: NStat[];
@@ -44,6 +51,9 @@ export interface NormalizedPortfolio {
   resumeUrl?: string;
   has: { skills: boolean; projects: boolean; experience: boolean; education: boolean; publications: boolean; services: boolean; testimonials: boolean; media: boolean; photos: boolean; recognition: boolean };
   isDemo: boolean;
+  /** Admin section visibility and order, and the client's own extra sections (shown as generated sections). */
+  layout: ContentLayout;
+  custom: CustomSection[];
 }
 
 const SOCIAL_LABELS: Record<string, string> = {
@@ -75,6 +85,8 @@ export interface NormalizeOptions {
   art?: ArtKind;
   palette?: PaletteName;
   portraitPalette?: PaletteName;
+  /** Keep groups the Admin hid (Content Manager coverage). */
+  ignoreLayout?: boolean;
 }
 
 /**
@@ -142,7 +154,7 @@ export function normalizePortfolio(props: PortfolioTemplateProps, opts: Normaliz
         image: real || art(kind, `${p.title}:${i}`, palette), hasRealImage: !!real,
         gallery: arr(p.galleryImages).length ? arr(p.galleryImages) : [],
         liveUrl: p.liveUrl, sourceUrl: p.sourceUrl || p.githubUrl, caseStudyUrl: p.caseStudyUrl,
-        tags: arr(p.tags), tech: arr(p.technologies), role: p.role, year: p.year,
+        tags: arr(p.tags), tech: [...new Set([...arr(p.technologies), ...arr(p.tools)])], role: p.role, year: p.year,
         metrics: [...arr(p.metrics), ...facts], featured: !!p.featured
       };
     });
@@ -155,7 +167,7 @@ export function normalizePortfolio(props: PortfolioTemplateProps, opts: Normaliz
     period: e.period || [e.startDate, e.current || e.isCurrentRole ? 'Present' : e.endDate].filter(Boolean).join(' – '),
     current: !!(e.current || e.isCurrentRole),
     description: toStr(e.description), highlights: arr(e.highlights),
-    tech: arr(e.technologies).length ? arr(e.technologies) : arr(e.technologiesUsed)
+    tech: arr(e.technologies).length ? arr(e.technologies) : arr(e.technologiesUsed), companyUrl: toStr(e.organizationUrl) || undefined
   }));
 
   const education: NEdu[] = arr(portfolioData?.education).map((e, i) => ({
@@ -187,30 +199,54 @@ export function normalizePortfolio(props: PortfolioTemplateProps, opts: Normaliz
   }));
 
   const media = portfolioData?.media;
-  const ytUrls = [...arr(media?.youtubeUrls), ...(media?.youtubeUrl ? [media.youtubeUrl] : []), ...arr(media?.googleDriveVideoUrls)];
+  // Every video link the client gave (intake and data editor): YouTube videos and playlists, Google Drive files and Vimeo are
+  // embedded through their own privacy-respecting players; a link to any other host is kept and shown as a link.
   const videos: NVideo[] = [];
-  ytUrls.forEach((u, i) => {
-    const vid = youtubeId(u);
-    if (vid) videos.push({ id: `v-${i}`, url: u, embed: `https://www.youtube-nocookie.com/embed/${vid}`, thumb: `https://img.youtube.com/vi/${vid}/hqdefault.jpg`, title: `Video ${videos.length + 1}` });
-  });
-  (props.website?.featuredVideos || []).forEach((v) => {
-    if (v.provider === 'google_drive' || !v.embedUrl || videos.some((x) => x.embed === v.embedUrl)) return;
-    videos.push({ id: v.id, url: v.originalUrl, embed: v.embedUrl, thumb: v.thumbnailUrl || (v.videoId ? `https://img.youtube.com/vi/${v.videoId}/hqdefault.jpg` : ''), title: v.title });
+  const videoLinks: NVideoLink[] = [];
+  const addVideo = (v: NVideo) => { if (!videos.some((x) => x.embed === v.embed)) videos.push(v); };
+  const addUrl = (raw: string, i: number) => {
+    const u = toStr(raw).trim();
+    if (!/^https:\/\//.test(u)) return;
+    const yt = youtubeId(u);
+    if (yt) return addVideo({ id: `yt-${i}`, url: u, embed: `https://www.youtube-nocookie.com/embed/${yt}`, thumb: `https://img.youtube.com/vi/${yt}/hqdefault.jpg`, title: `Video ${videos.length + 1}` });
+    const list = playlistId(u);
+    if (list) return addVideo({ id: `pl-${i}`, url: u, embed: `https://www.youtube-nocookie.com/embed/videoseries?list=${list}`, thumb: '', title: `Playlist ${videos.filter((v) => v.embed.includes('videoseries')).length + 1}` });
+    const drive = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/)?.[1];
+    if (drive) return addVideo({ id: `dr-${i}`, url: u, embed: `https://drive.google.com/file/d/${drive}/preview`, thumb: '', title: `Video ${videos.length + 1}` });
+    const vimeo = u.match(/vimeo\.com\/(?:video\/)?(\d{6,})/)?.[1];
+    if (vimeo) return addVideo({ id: `vm-${i}`, url: u, embed: `https://player.vimeo.com/video/${vimeo}`, thumb: '', title: `Video ${videos.length + 1}` });
+    if (!videoLinks.some((x) => x.url === u)) videoLinks.push({ url: u, title: `Video link ${videoLinks.length + 1}` });
+  };
+  [
+    ...arr(requirements?.youtubeUrls), ...arr(media?.youtubeUrls), ...(media?.youtubeUrl ? [media.youtubeUrl] : []),
+    ...arr(requirements?.youtubePlaylistUrls), ...arr(media?.youtubePlaylistUrls),
+    ...arr(requirements?.googleDriveVideoUrls), ...arr(media?.googleDriveVideoUrls), ...(media?.googleDriveVideoUrl ? [media.googleDriveVideoUrl] : []),
+  ].forEach(addUrl);
+  (props.website?.featuredVideos || []).forEach((v, i) => {
+    if (!v.embedUrl || !/^https:\/\//.test(v.embedUrl)) return;
+    if (v.provider === 'google_drive') {
+      if (/^https:\/\/drive\.google\.com\/file\/d\/[\w-]+\/preview$/.test(v.embedUrl)) addVideo({ id: v.id, url: v.originalUrl || v.embedUrl, embed: v.embedUrl, thumb: '', title: v.title && !/^Drive Video \(/.test(v.title) ? v.title : 'Video' });
+      return;
+    }
+    const list = /videoseries\?list=([\w-]+)/.exec(v.embedUrl)?.[1];
+    if (list) return addVideo({ id: v.id || `fpl-${i}`, url: v.originalUrl, embed: `https://www.youtube-nocookie.com/embed/videoseries?list=${list}`, thumb: '', title: v.title });
+    if (v.videoId && videos.some((x) => x.embed.endsWith(`/${v.videoId}`))) return;
+    addVideo({ id: v.id, url: v.originalUrl, embed: v.embedUrl, thumb: v.thumbnailUrl || (v.videoId ? `https://img.youtube.com/vi/${v.videoId}/hqdefault.jpg` : ''), title: v.title });
   });
 
   // Photo pool: uploaded gallery photos first, then project galleries and branding images (deduplicated).
   const ratios = [1.5, 0.75, 1.33, 1, 0.8, 1.78, 1.25];
   const photoSeen = new Set<string>();
   const photos: NPhoto[] = [];
-  const addPhoto = (src: string | undefined, title: string, category: string) => {
+  const addPhoto = (src: string | undefined, title: string, category: string, fromProject = false) => {
     if (!src || photoSeen.has(src)) return;
     photoSeen.add(src);
-    photos.push({ id: `ph-${photos.length}`, src, title, category: category || 'Work', ratio: ratios[photos.length % ratios.length] });
+    photos.push({ id: `ph-${photos.length}`, src, title, category: category || 'Work', ratio: ratios[photos.length % ratios.length], ...(fromProject ? { fromProject } : {}) });
   };
   (props.website?.galleryPhotos || []).forEach((p) => addPhoto(p.url, p.title, p.category || ''));
   projects.forEach((p) => {
-    if (p.hasRealImage) addPhoto(p.image, p.title, p.category);
-    p.gallery.forEach((g, gi) => addPhoto(g, `${p.title} ${gi + 1}`, p.category));
+    if (p.hasRealImage) addPhoto(p.image, p.title, p.category, true);
+    p.gallery.forEach((g, gi) => addPhoto(g, `${p.title} ${gi + 1}`, p.category, true));
   });
   arr(media?.additionalBrandingImages).forEach((u, i) => addPhoto(u, `Frame ${i + 1}`, 'Gallery'));
 
@@ -219,12 +255,12 @@ export function normalizePortfolio(props: PortfolioTemplateProps, opts: Normaliz
   const availability = toStr(id?.availabilityStatus);
   const available = id?.availableForHire ?? /open|available|hire/i.test(availability);
 
-  return {
+  const view: NormalizedPortfolio = {
     name, firstName: first, initials: name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || 'P',
     title: toStr(id?.professionalTitle) || toStr(id?.title) || toStr(id?.currentRole) || '',
     headline: toStr(id?.headline) || toStr(id?.tagline) || requirements?.tagline || '',
     bio: toStr(portfolioData?.about?.bio) || toStr(id?.bio) || requirements?.aboutText || '',
-    story: portfolioData?.about?.story,
+    story: portfolioData?.about?.story, statement: toStr(portfolioData?.about?.brandStatement) || undefined,
     avatar: avatarReal || art('portrait', name, opts.portraitPalette || palette), hasRealAvatar: !!avatarReal,
     cover: cover || art(kind, `${name}:cover`, palette),
     location: id?.location || requirements?.address, email: id?.email || requirements?.contactEmail, phone: id?.phone || requirements?.contactPhone,
@@ -236,13 +272,20 @@ export function normalizePortfolio(props: PortfolioTemplateProps, opts: Normaliz
     socials, skills, skillGroups, projects,
     featuredProjects: projects.filter((p) => p.featured).length ? projects.filter((p) => p.featured) : projects.slice(0, 4),
     projectCategories: [...new Set(projects.map((p) => p.category))],
-    experience, education, publications, services, testimonials, videos, photos,
+    experience, education, publications, services, testimonials, videos, videoLinks, photos,
     recognition, resumeUrl: toStr(portfolioData?.resumeUrl) || undefined,
     stats: buildStats(props, { years: id?.yearsOfExperience, projects: projects.length, skills: skills.length, publications: publications.length, testimonials: testimonials.length, videos: videos.length, photos: photos.length, services: services.length }),
     has: {
       skills: skills.length > 0, projects: projects.length > 0, experience: experience.length > 0, education: education.length > 0,
       publications: publications.length > 0, services: services.length > 0, testimonials: testimonials.length > 0, media: videos.length > 0, photos: photos.length > 0, recognition: recognition.length > 0
     },
-    isDemo: !!props.isDemo
+    isDemo: !!props.isDemo,
+    layout: readLayout(props),
+    custom: readCustomSections(props),
   };
+  if (opts.ignoreLayout) return view;
+  const shown = hideGroups(view, view.layout, PORTFOLIO_HIDE);
+  // Hiding the gallery keeps the projects' own images; a design's photo wall disappears only when nothing is left to show.
+  shown.has = { ...shown.has, photos: shown.photos.length > 0 };
+  return shown;
 }

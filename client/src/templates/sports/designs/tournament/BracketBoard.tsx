@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, fmtDay, fmtRange, fmtTime, normalizeSports, scoreText } from '../../kit/data';
 import { Bracket, DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, StandingsTable, mapsUrl, scrollToId, useCountdown, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap';
 const SANS = '"Space Grotesk", system-ui, sans-serif';
@@ -17,7 +19,9 @@ export const BracketBoard: React.FC<SportsTemplateProps> = (props) => {
   const cd = useCountdown(d.next?.date || null);
   const panel = 'rounded-2xl border border-white/10 bg-white/[0.05] p-5';
   const title = 'text-[11px] font-semibold uppercase tracking-[0.25em] text-white/50';
-  const nav = ([d.has.bracket && ['Bracket', 'bb-bracket'], (d.has.fixtures || d.has.results) && ['Schedule', 'bb-schedule'], d.has.standings && ['Standings', 'bb-standings'], d.has.news && ['News', 'bb-news'], d.has.gallery && ['Gallery', 'bb-gallery'], ['Contact', 'bb-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([d.has.bracket && ['Bracket', 'bb-bracket'], (d.has.fixtures || d.has.results) && ['Schedule', 'bb-schedule'], d.has.standings && ['Standings', 'bb-standings'], d.has.news && ['News', 'bb-news'], d.has.gallery && ['Gallery', 'bb-gallery'], ['Contact', 'bb-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'bracket-board', { head: SANS, body: SANS, bg: '#0E0722', fg: '#F1E8FF', primary: lilac, accent: lilac, surface: '#170C35', onPrimary: '#0E0722', shape: { radius: '1rem', card: 'outline', headingWeight: 700, headingSize: 2, eyebrow: 'mono', alternate: false } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const feedList = feed === 'upcoming' ? d.fixtures : d.results;
 
   return (
@@ -59,6 +63,7 @@ export const BracketBoard: React.FC<SportsTemplateProps> = (props) => {
         {d.has.gallery && <section id="bb-gallery" className="scroll-mt-20"><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden rounded-2xl"><SmartImg src={p.src} seed={p.id} kind="court" palette="violet" alt={p.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
         {d.has.sponsors && <section aria-label="Partners" className={`${panel} flex flex-wrap items-center justify-center gap-x-10 gap-y-2 text-lg font-bold text-white/40`}>{d.sponsors.map((s) => <span key={s.id}>{s.name}</span>)}</section>}
 
+        {sup.node}
         <section id="bb-contact" className={`${panel} scroll-mt-20 grid gap-8 p-7 lg:grid-cols-2`}>
           <div><h2 className="text-3xl font-bold">Get in touch</h2><div className="mt-4 space-y-1.5 text-white/80">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-4" itemClass="inline-flex items-center gap-2 rounded-lg border border-white/20 px-3 py-1.5 text-xs hover:bg-white/10" />}</div>
           <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} buttonStyle={{ background: lilac }} cls={{ input: 'w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm placeholder:text-white/40 focus:border-white/40 focus:outline-none', button: 'rounded-xl px-7 py-3 text-sm font-bold text-[#160A33]', note: 'text-sm text-white/70' }} />

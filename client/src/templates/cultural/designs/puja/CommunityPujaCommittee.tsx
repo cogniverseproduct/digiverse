@@ -3,6 +3,7 @@ import { Bus, Clock, MapPin, Sparkles } from 'lucide-react';
 import type { CulturalTemplateProps } from '../../types';
 import { DayTabs, DemoBadge, DonationBlock, EnquiryForm, GuideBlock, Img, Nav, PhotoWall, Reveal, SocialRow, SponsorTiers, VideoGrid, mailto, mapsUrl, scrollToId, useCulturalFonts } from '../../kit/ui';
 import { fmtDate, normalizeCultural } from '../../kit/data';
+import { useCulturalSupplements } from '../../kit/supplements';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@500;600;700;800&family=Mukta:wght@400;500;600;700&display=swap';
 const HEAD = '"Baloo Da 2", system-ui, sans-serif';
@@ -23,6 +24,7 @@ export const CommunityPujaCommittee: React.FC<CulturalTemplateProps> = (props) =
     (d.guide?.metro || d.guide?.bus || d.guide?.railway) && [Bus, 'Getting there', [d.guide?.metro, d.guide?.railway, d.guide?.bus].filter(Boolean).join(' · '), 'cp-visit']
   ].filter(Boolean) as [React.ElementType, string, string, string][]).slice(0, 4);
   const items = ([(d.has.schedule || d.has.activities) && ['Programme', 'cp-program'], d.has.visitor && ['Visit us', 'cp-visit'], d.has.news && ['Announcements', 'cp-news'], (d.has.gallery || d.has.videos) && [d.has.gallery ? 'Photos' : 'Videos', 'cp-photos'], d.has.leadership && ['Our team', 'cp-team'], ['Volunteer', 'cp-help'], ['Contact', 'cp-contact']].filter(Boolean) as [string, string][]);
+  const sup = useCulturalSupplements(d, 'community-puja-committee', { head: HEAD, body: BODY, bg: '#FFF9F0', fg: '#33241C', primary: orange, accent: green, surface: '#FFFFFF', shape: { radius: '1.5rem', card: 'raised', headingWeight: 700, headingSize: 2.5, eyebrow: 'caps', alternate: true } });
   const card = 'rounded-3xl bg-white shadow-[0_8px_26px_-14px_rgba(228,87,46,.5)] ring-1 ring-[#E4572E]/10';
 
   return (
@@ -30,7 +32,7 @@ export const CommunityPujaCommittee: React.FC<CulturalTemplateProps> = (props) =
       <DemoBadge show={d.isDemo} />
       <Nav
         brand={<button type="button" onClick={() => scrollToId('cp-top')} className="flex items-center gap-2.5 text-xl font-bold" style={{ fontFamily: HEAD, color: orange }}><Img src={d.logo} seed="logo" alt="" className="h-10 w-10 rounded-2xl object-cover" />{d.shortName}</button>}
-        items={items} cta={d.has.donation ? ['Donate', 'cp-give'] : ['Volunteer', 'cp-help']}
+        items={items} more={sup.nav} cta={d.has.donation ? ['Donate', 'cp-give'] : ['Volunteer', 'cp-help']}
         cls={{ bar: 'sticky top-0 z-40 bg-[#FFF9F0]/95 shadow-sm backdrop-blur', link: 'rounded-full px-3 py-2 text-[15px] font-semibold hover:bg-[#E4572E]/10', active: 'bg-[#E4572E]/10 text-[#E4572E]', cta: 'rounded-full bg-[#2E8B57] px-5 py-2 text-sm font-bold text-white shadow', mobilePanel: 'border-t bg-[#FFF9F0]' }}
       />
 
@@ -77,6 +79,7 @@ export const CommunityPujaCommittee: React.FC<CulturalTemplateProps> = (props) =
 
       {d.has.sponsors && <section aria-label="Sponsors" className="pb-16"><div className="mx-auto max-w-5xl px-5"><SponsorTiers sponsors={d.sponsors} cls={{ item: 'rounded-full bg-white px-5 py-2 text-sm font-bold shadow-sm ring-1 ring-black/5' }} /></div></section>}
 
+      {sup.node}
       <section id="cp-contact" className="scroll-mt-20 py-16 text-white" style={{ background: green }}>
         <div className="mx-auto grid max-w-5xl gap-10 px-5 md:grid-cols-2">
           <div><h2 className="text-4xl font-bold sm:text-5xl" style={{ fontFamily: HEAD }}>Say hello</h2><div className="mt-5 space-y-1.5">{d.contactPerson && <p>{d.contactPerson}</p>}{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 rounded-full bg-white/20 px-4 py-2 text-sm font-semibold hover:bg-white/30" />}</div>

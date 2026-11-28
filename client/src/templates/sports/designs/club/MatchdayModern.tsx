@@ -3,6 +3,8 @@ import { ArrowUpRight } from 'lucide-react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, fmtDay, fmtTime, normalizeSports, scoreText, type NFixture } from '../../kit/data';
 import { DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, SpReveal, StandingsTable, mapsUrl, scrollToId, useCountdown, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600&display=swap';
 const COND = '"Barlow Condensed", Impact, sans-serif';
@@ -16,7 +18,9 @@ export const MatchdayModern: React.FC<SportsTemplateProps> = (props) => {
   const [lb, setLb] = useState<number | null>(null);
   const cd = useCountdown(d.next?.date || null);
   const ticker: NFixture[] = [...d.fixtures.slice(0, 4), ...d.results.slice(0, 4)];
-  const nav = ([d.has.fixtures && ['Matchday', 'mm-matchday'], d.has.players && ['Players', 'mm-players'], (d.has.results || d.has.standings) && ['Results', 'mm-results'], d.has.news && ['Latest', 'mm-news'], d.has.gallery && ['Gallery', 'mm-gallery'], ['Contact', 'mm-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([d.has.fixtures && ['Matchday', 'mm-matchday'], d.has.players && ['Players', 'mm-players'], (d.has.results || d.has.standings) && ['Results', 'mm-results'], d.has.news && ['Latest', 'mm-news'], d.has.gallery && ['Gallery', 'mm-gallery'], ['Contact', 'mm-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'matchday-modern', { head: COND, body: SANS, bg: '#080D00', fg: '#F2FFD0', primary: v, accent: v, surface: '#101A02', onPrimary: '#080D00', shape: { radius: '0px', card: 'filled', headingCase: 'uppercase', headingWeight: 800, headingTracking: '0', headingSize: 3, eyebrow: 'caps', alternate: true } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const Item = ({ f }: { f: NFixture }) => <span className="mx-6 inline-flex items-center gap-3 whitespace-nowrap text-sm font-semibold uppercase tracking-wide" style={{ fontFamily: COND }}><span style={{ color: v }}>{f.completed ? 'FT' : fmtDate(f.date, { day: 'numeric', month: 'short' })}</span>{f.homeName} <b className="text-base">{f.hasScore ? scoreText(f) : 'v'}</b> {f.awayName}</span>;
 
   return (
@@ -90,6 +94,7 @@ export const MatchdayModern: React.FC<SportsTemplateProps> = (props) => {
 
       {d.has.sponsors && <div className="sp-marquee-wrap overflow-hidden border-y border-white/10 py-6" aria-label="Partners"><div className="sp-marquee" style={{ ['--sp-speed' as string]: '30s' }}>{[0, 1].map((k) => <div key={k} className="flex" {...(k ? { 'data-dup': true, 'aria-hidden': true } : {})}>{d.sponsors.map((s) => <span key={`${k}${s.id}`} className="mx-10 whitespace-nowrap text-3xl font-bold uppercase text-white/40" style={{ fontFamily: COND }}>{s.name}</span>)}</div>)}</div></div>}
 
+      {sup.node}
       <section id="mm-contact" className="scroll-mt-16 mx-auto grid max-w-7xl gap-12 px-5 py-24 lg:grid-cols-2">
         <div><h2 className="text-6xl font-extrabold uppercase leading-none sm:text-7xl" style={{ fontFamily: COND }}>Get in<br /><span style={{ color: v }}>touch</span></h2>
           <div className="mt-8 space-y-2 text-lg">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline">{d.address}<ArrowUpRight className="h-4 w-4" /></a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p><a href={`tel:${d.phone}`}>{d.phone}</a></p>}</div>

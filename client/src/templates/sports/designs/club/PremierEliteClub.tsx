@@ -3,6 +3,8 @@ import { Award, Calendar, Clock, MapPin, Trophy } from 'lucide-react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, fmtDay, fmtTime, normalizeSports, scoreText, type NFixture } from '../../kit/data';
 import { DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, SpReveal, StandingsTable, mapsUrl, scrollToId, useActiveSection, useCountdown, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700;800&family=Inter:wght@300;400;500;600&display=swap';
 const SERIF = '"Playfair Display", Georgia, serif';
@@ -27,10 +29,14 @@ export const PremierEliteClub: React.FC<SportsTemplateProps> = (props) => {
     return [...m.entries()];
   }, [d.players]);
 
-  const nav = ([
+  const navBase = ([
     (d.has.fixtures || d.has.results) && ['Fixtures', 'pe-matches'], d.has.standings && ['Table', 'pe-table'], d.has.players && ['Squad', 'pe-squad'],
     (d.has.history || d.has.staff) && ['The Club', 'pe-club'], d.has.news && ['News', 'pe-news'], d.has.gallery && ['Gallery', 'pe-gallery'], ['Contact', 'pe-contact']
   ].filter(Boolean) as [string, string][]);
+
+  const sup = useSportsSupplements(d, 'premier-elite-club', { head: SERIF, body: SANS, bg: '#07102E', fg: '#F3F6FF', primary: gold, accent: gold, surface: '#0A1A4A', onPrimary: '#07102E', shape: { radius: '0px', card: 'outline', headingWeight: 700, headingSize: 2.75, eyebrow: 'caps', align: 'center', alternate: true, accentBar: true } });
+
+  const nav = withSupplementNav(navBase, sup.nav);
   const active = useActiveSection(nav.map((n) => n[1]));
   const label = 'text-[11px] font-semibold uppercase tracking-[0.28em]';
   const matchRow = (f: NFixture) => (
@@ -190,6 +196,7 @@ export const PremierEliteClub: React.FC<SportsTemplateProps> = (props) => {
       )}
 
       {/* Contact */}
+      {sup.node}
       <section id="pe-contact" className="scroll-mt-16 border-t border-white/10 bg-[#0A1A4A] py-20"><div className="mx-auto grid max-w-6xl gap-10 px-5 lg:grid-cols-2">
         <div><p className={label} style={{ color: gold }}>Contact</p><h2 className="mt-2 text-4xl font-bold" style={{ fontFamily: SERIF }}>Get in touch</h2>
           <dl className="mt-6 space-y-4 text-sm">

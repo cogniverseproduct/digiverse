@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import type { CulturalTemplateProps } from '../../types';
 import { DemoBadge, EnquiryForm, Img, MembershipBlock, Nav, PhotoWall, Reveal, SocialRow, SponsorTiers, VideoGrid, mapsUrl, scrollToId, useCountdown, useCulturalFonts } from '../../kit/ui';
 import { fmtDate, normalizeCultural } from '../../kit/data';
+import { useCulturalSupplements } from '../../kit/supplements';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Marcellus&family=Nunito+Sans:wght@400;600;700&display=swap';
 const HEAD = 'Marcellus, Georgia, serif';
@@ -21,6 +22,7 @@ export const DanceMusicAssociation: React.FC<CulturalTemplateProps> = (props) =>
   const plum = d.brand.primary || '#2A0E3C';
   const disciplines = useMemo(() => Array.from(new Set(d.activities.map((a) => a.category))), [d.activities]);
   const items = ([d.has.events && ['Performances', 'dm-bill'], d.has.activities && ['Disciplines', 'dm-disc'], d.has.leadership && ['Faculty', 'dm-faculty'], d.has.videos && ['Reel', 'dm-reel'], d.has.gallery && ['Gallery', 'dm-gallery'], d.has.membership && ['Join', 'dm-join'], ['Contact', 'dm-contact']].filter(Boolean) as [string, string][]);
+  const sup = useCulturalSupplements(d, 'dance-music-association', { head: HEAD, body: BODY, bg: '#120818', fg: '#F6EEF8', primary: gold, accent: gold, surface: plum, onPrimary: '#120818', shape: { radius: '1rem', card: 'outline', headingWeight: 400, headingSize: 3, eyebrow: 'caps', alternate: true } });
   const label = 'text-[11px] font-bold uppercase tracking-[0.32em]';
 
   return (
@@ -28,7 +30,7 @@ export const DanceMusicAssociation: React.FC<CulturalTemplateProps> = (props) =>
       <DemoBadge show={d.isDemo} />
       <Nav
         brand={<button type="button" onClick={() => scrollToId('dm-top')} className="flex items-center gap-3 text-xl" style={{ fontFamily: HEAD }}><Img src={d.logo} seed="logo" alt="" className="h-9 w-9 rounded-full object-cover ring-2" style={{ ['--tw-ring-color' as string]: gold }} />{d.shortName}</button>}
-        items={items} cta={d.nextEvent ? ['Next show', 'dm-bill'] : undefined}
+        items={items} more={sup.nav} cta={d.nextEvent ? ['Next show', 'dm-bill'] : undefined}
         cls={{ bar: 'sticky top-0 z-40 border-b border-white/10 bg-[#120818]/85 backdrop-blur', link: 'px-3 py-2 text-xs font-bold uppercase tracking-[0.2em] opacity-80 hover:opacity-100', active: '!opacity-100 underline decoration-2 underline-offset-8', cta: 'rounded-full bg-[#F2A33A] px-4 py-2 text-xs font-bold uppercase tracking-widest text-[#2A0E3C]', mobilePanel: 'border-t border-white/10 bg-[#120818]' }}
       />
 
@@ -94,6 +96,7 @@ export const DanceMusicAssociation: React.FC<CulturalTemplateProps> = (props) =>
 
       {d.has.sponsors && <section aria-label="Patrons" className="border-t border-white/10 py-12"><div className="mx-auto max-w-5xl px-5"><SponsorTiers sponsors={d.sponsors} cls={{ item: 'rounded-full bg-white/10 px-5 py-2 text-sm font-semibold ring-1 ring-white/15', tier: 'mb-3 text-[11px] font-bold uppercase tracking-[0.25em] opacity-60' }} /></div></section>}
 
+      {sup.node}
       <section id="dm-contact" className="scroll-mt-20 border-t border-white/10 py-16" style={{ background: plum }}>
         <div className="mx-auto grid max-w-5xl gap-10 px-5 md:grid-cols-2">
           <div><h2 className="text-4xl sm:text-5xl" style={{ fontFamily: HEAD }}>Book a seat, join a class</h2>

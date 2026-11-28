@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, fmtDay, fmtTime, normalizeSports, scoreText } from '../../kit/data';
 import { DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, StandingsTable, mapsUrl, scrollToId, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap';
 const SANS = '"DM Sans", system-ui, sans-serif';
@@ -13,7 +15,9 @@ export const CleanSheet: React.FC<SportsTemplateProps> = (props) => {
   const ink = d.brand.primary || '#111827';
   const acc = d.brand.accent || '#2563EB';
   const [lb, setLb] = useState<number | null>(null);
-  const nav = ([(d.has.fixtures || d.has.results) && ['Matches', 'cs-matches'], d.has.standings && ['Table', 'cs-table'], d.has.players && ['Squad', 'cs-squad'], d.has.news && ['News', 'cs-news'], d.has.gallery && ['Gallery', 'cs-gallery'], ['Contact', 'cs-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([(d.has.fixtures || d.has.results) && ['Matches', 'cs-matches'], d.has.standings && ['Table', 'cs-table'], d.has.players && ['Squad', 'cs-squad'], d.has.news && ['News', 'cs-news'], d.has.gallery && ['Gallery', 'cs-gallery'], ['Contact', 'cs-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'clean-sheet', { head: SANS, body: SANS, bg: '#FFFFFF', fg: '#111827', primary: ink, accent: acc, surface: '#F9FAFB', shape: { radius: '0px', card: 'ruled', rule: 'hairline', headingWeight: 700, headingSize: 1.875, headingTracking: '-0.02em', eyebrow: 'caps', width: '72rem', pad: '6rem', alternate: true } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const label = 'text-xs font-semibold uppercase tracking-[0.2em] text-gray-500';
 
   return (
@@ -56,6 +60,7 @@ export const CleanSheet: React.FC<SportsTemplateProps> = (props) => {
       {d.has.gallery && <section id="cs-gallery" className="scroll-mt-16 mx-auto max-w-6xl px-6 pb-24"><h2 className="mb-8 text-3xl font-bold tracking-tight">Gallery</h2><ul className="grid grid-cols-2 gap-4 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden"><SmartImg src={p.src} seed={p.id} kind="pitch" palette="mono" alt={p.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
       {d.has.sponsors && <section aria-label="Partners" className="border-y border-gray-200 py-10"><ul className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-12 gap-y-4 px-6">{d.sponsors.map((s) => <li key={s.id} className="text-lg font-semibold text-gray-400">{s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer" className="hover:text-gray-900">{s.name}</a> : s.name}</li>)}</ul></section>}
 
+      {sup.node}
       <section id="cs-contact" className="scroll-mt-16 mx-auto grid max-w-6xl gap-12 px-6 py-24 lg:grid-cols-2">
         <div><h2 className="text-3xl font-bold tracking-tight">Contact</h2><div className="mt-6 space-y-2">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline decoration-gray-300 underline-offset-4">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline decoration-gray-300 underline-offset-4">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-6" itemClass="inline-flex items-center gap-2 rounded-full border border-gray-300 px-4 py-2 text-sm hover:border-gray-900" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} buttonStyle={{ background: ink }} cls={{ input: 'w-full border-b border-gray-300 bg-transparent px-0 py-3 text-base placeholder:text-gray-400 focus:border-gray-900 focus:outline-none', button: 'rounded-full px-8 py-3 text-sm font-semibold text-white', note: 'text-sm text-gray-600' }} />

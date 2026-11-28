@@ -3,6 +3,8 @@ import { CalendarDays, MapPin, Trophy } from 'lucide-react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, fmtDay, fmtRange, fmtTime, normalizeSports, parseDate, scoreText } from '../../kit/data';
 import { Bracket, DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, SpReveal, StandingsTable, mapsUrl, scrollToId, useCountdown, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap';
 const SERIF = 'Oswald, "Arial Narrow", sans-serif';
@@ -22,7 +24,9 @@ export const ChampionshipPortal: React.FC<SportsTemplateProps> = (props) => {
   ].filter(Boolean) as [string, string][]), [d]);
   const [tab, setTab] = useState(tabs[0]?.[0] || '');
   const panel = 'border border-white/10 bg-white/[0.04]';
-  const nav = ([tabs.length > 0 && ['Competition', 'cp-portal'], d.has.news && ['News', 'cp-news'], d.has.gallery && ['Gallery', 'cp-gallery'], d.has.sponsors && ['Partners', 'cp-partners'], ['Contact', 'cp-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([tabs.length > 0 && ['Competition', 'cp-portal'], d.has.news && ['News', 'cp-news'], d.has.gallery && ['Gallery', 'cp-gallery'], d.has.sponsors && ['Partners', 'cp-partners'], ['Contact', 'cp-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'championship-portal', { head: SERIF, body: SANS, bg: '#0E0D0C', fg: '#F6F1EA', primary: gold, accent: gold, surface: '#171513', onPrimary: '#0E0D0C', shape: { radius: '0px', card: 'outline', headingCase: 'uppercase', headingWeight: 700, headingTracking: '0.04em', headingSize: 2.5, eyebrow: 'caps', align: 'center', alternate: true } });
+  const nav = withSupplementNav(navBase, sup.nav);
 
   return (
     <div id="cp-top" className="sp-root min-h-screen bg-[#0E0D0C] text-[#F6F1EA]" style={{ fontFamily: SANS }}>
@@ -73,6 +77,7 @@ export const ChampionshipPortal: React.FC<SportsTemplateProps> = (props) => {
       {d.has.gallery && <section id="cp-gallery" className="scroll-mt-16 mx-auto max-w-6xl px-5 pb-20"><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden"><SmartImg src={p.src} seed={p.id} kind="stadium" palette="clay" alt={p.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
       {d.has.sponsors && <section id="cp-partners" className="scroll-mt-16 border-y border-white/10 py-10"><p className="mb-5 text-center text-[11px] font-semibold uppercase tracking-[0.3em] text-white/50">Official partners</p><ul className="mx-auto flex max-w-6xl flex-wrap justify-center gap-x-12 gap-y-4 px-5 text-2xl font-semibold text-white/45" style={{ fontFamily: SERIF }}>{d.sponsors.map((s) => <li key={s.id}>{s.name}</li>)}</ul></section>}
 
+      {sup.node}
       <section id="cp-contact" className="scroll-mt-16 mx-auto grid max-w-6xl gap-10 px-5 py-20 lg:grid-cols-2">
         <div><h2 className="text-4xl font-bold" style={{ fontFamily: SERIF }}>Tournament office</h2><div className="mt-5 space-y-1.5 text-white/80">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{t.registrationDeadline && <p className="mt-4 text-sm" style={{ color: gold }}>Registration closes {fmtDate(parseDate(t.registrationDeadline) as Date | null) || t.registrationDeadline}</p>}{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 border border-white/25 px-4 py-2 text-xs uppercase tracking-widest hover:bg-white/10" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} topics={['Team registration', 'Media', 'Sponsorship', 'General']} buttonStyle={{ background: gold }} cls={{ input: 'w-full border border-white/20 bg-white/5 px-4 py-3 text-sm placeholder:text-white/40 focus:border-white/50 focus:outline-none', button: 'px-8 py-3 text-xs font-bold uppercase tracking-[0.2em] text-[#0E0D0C]', note: 'text-sm text-white/70' }} />

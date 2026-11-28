@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import type { CulturalTemplateProps } from '../../types';
 import { DemoBadge, DonationBlock, EnquiryForm, GuideBlock, Img, Nav, PhotoWall, Reveal, SocialRow, SponsorTiers, VideoGrid, mapsUrl, scrollToId, useCulturalFonts } from '../../kit/ui';
 import { fmtDate, normalizeCultural } from '../../kit/data';
+import { useCulturalSupplements } from '../../kit/supplements';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,wght@0,500;0,700;1,500&family=Manrope:wght@400;500;600;700&display=swap';
 const HEAD = '"Bodoni Moda", Georgia, serif';
@@ -17,6 +18,7 @@ export const PremiumModernDurgaPuja: React.FC<CulturalTemplateProps> = (props) =
   const day = d.days[Math.min(dayIx, d.days.length - 1)];
   const reel = [...(d.theme?.images || []).map((i) => ({ src: i.src, title: i.caption })), ...(d.theme?.past || []).map((p) => ({ src: p.image || '', title: `${p.year} · ${p.name}` }))];
   const items = ([d.has.theme && ['Theme', 'pm-theme'], d.has.schedule && ['Schedule', 'pm-schedule'], d.has.visitor && ['Visit', 'pm-visit'], (d.has.gallery || d.has.videos) && ['Gallery', 'pm-gallery'], d.has.leadership && ['Committee', 'pm-committee'], d.has.donation && ['Support', 'pm-give'], ['Contact', 'pm-contact']].filter(Boolean) as [string, string][]);
+  const sup = useCulturalSupplements(d, 'premium-modern-durga-puja', { head: HEAD, body: BODY, bg: '#0B0B10', fg: '#F3EEE4', primary: gold, accent: gold, surface: '#15151C', onPrimary: '#0B0B10', shape: { radius: '0px', card: 'outline', rule: 'hairline', headingWeight: 400, headingSize: 3, eyebrow: 'caps', alternate: true } });
   const kick = 'text-[11px] font-semibold uppercase tracking-[0.4em]';
 
   return (
@@ -24,7 +26,7 @@ export const PremiumModernDurgaPuja: React.FC<CulturalTemplateProps> = (props) =
       <DemoBadge show={d.isDemo} />
       <Nav
         brand={<button type="button" onClick={() => scrollToId('pm-top')} className="flex items-center gap-3 text-lg" style={{ fontFamily: HEAD }}><Img src={d.logo} seed="logo" alt="" className="h-9 w-9 rounded-full object-cover" /><span className="hidden sm:inline">{d.shortName}</span></button>}
-        items={items} cta={d.has.schedule ? ['Schedule', 'pm-schedule'] : undefined}
+        items={items} more={sup.nav} cta={d.has.schedule ? ['Schedule', 'pm-schedule'] : undefined}
         cls={{ bar: 'fixed inset-x-0 top-0 z-40 bg-gradient-to-b from-black/80 to-transparent', link: 'px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] opacity-75 hover:opacity-100', active: '!opacity-100 text-[#D9B26A]', cta: 'border border-[#D9B26A] px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#D9B26A] hover:bg-[#D9B26A] hover:text-black', mobilePanel: 'bg-black/95' }}
       />
 
@@ -75,6 +77,7 @@ export const PremiumModernDurgaPuja: React.FC<CulturalTemplateProps> = (props) =
 
       {d.has.sponsors && <section aria-label="Partners" className="border-y border-white/10 py-14"><div className="mx-auto max-w-6xl px-5"><SponsorTiers sponsors={d.sponsors} cls={{ item: 'border border-white/20 px-5 py-2.5 text-sm font-semibold tracking-wide', tier: 'mb-3 text-[11px] font-semibold uppercase tracking-[0.3em] opacity-55', logo: 'h-9 w-auto max-w-[150px] object-contain brightness-0 invert' }} /></div></section>}
 
+      {sup.node}
       <section id="pm-contact" className="mx-auto grid max-w-5xl scroll-mt-10 gap-12 px-5 py-24 md:grid-cols-2">
         <div><p className={kick} style={{ color: gold }}>Contact</p><h2 className="mt-3 text-4xl sm:text-5xl" style={{ fontFamily: HEAD }}>Get in touch</h2><div className="mt-6 space-y-1.5 opacity-90">{d.contactPerson && <p>{d.contactPerson}</p>}{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-6" itemClass="inline-flex items-center gap-2 border border-white/25 px-4 py-2 text-xs uppercase tracking-widest hover:bg-white/10" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} buttonStyle={{ background: gold, color: '#000' }} cls={{ input: 'w-full border border-white/25 bg-white/[0.04] px-4 py-3 text-sm text-white placeholder-white/50 focus:border-[#D9B26A] focus:outline-none', button: 'px-8 py-3.5 text-xs font-semibold uppercase tracking-[0.25em]', note: 'text-sm' }} />

@@ -1,4 +1,6 @@
 import type { EventTemplateProps } from '../types';
+import { readLayout, type ContentLayout } from '../../shared/integration/layout';
+import { readCustomSections, type CustomSection } from '../../shared/integration/custom';
 import type { EventWebsiteData, EventPerson, EventSession } from '../../../types/event';
 import { safeUrl, formatDate } from '../../ngo/kit/data';
 
@@ -10,21 +12,21 @@ import { safeUrl, formatDate } from '../../ngo/kit/data';
  * because the template runs in a sandboxed frame with no origin of its own.
  */
 
-export interface EventPersonView { name: string; /** First word of the name and the rest, for designs that set the two in different weights. */ first: string; rest: string; role: string; title: string; organization: string; topic: string; bio: string; photo: string; featured: boolean; url: string }
-export interface EventSessionView { title: string; who: string; track: string; trackN: number; kindN: number; description: string; time: string; timeRange: string; place: string }
+export interface EventPersonView { /** The organiser's role key (speaker, headliner_artist, host, jury, couple…). */ kind: string; name: string; /** First word of the name and the rest, for designs that set the two in different weights. */ first: string; rest: string; role: string; title: string; organization: string; topic: string; bio: string; photo: string; featured: boolean; url: string }
+export interface EventSessionView { title: string; who: string; track: string; trackN: number; kindN: number; description: string; time: string; timeRange: string; place: string; /** Tags the organiser gave, except the internal "break" marker. */ tags: string[] }
 export interface EventSlotView { time: string; sessions: EventSessionView[] }
 export interface EventDayView { n: number; label: string; dateText: string; heading: string; slots: EventSlotView[] }
 export interface EventTrackView { name: string; n: number; description: string }
 export interface EventTicketView { name: string; price: string; description: string; features: string[]; badge: string; url: string; hotN: number; available: boolean }
 export interface EventSponsorView { name: string; tier: string; logo: string; url: string }
-export interface EventFaqView { question: string; answer: string }
-export interface EventPhotoView { url: string; caption: string }
+export interface EventFaqView { question: string; answer: string; category: string }
+export interface EventPhotoView { url: string; caption: string; category: string }
 export interface EventVideoView { embed: string; thumb: string; title: string }
 export interface EventTravelView { label: string; text: string }
 export interface EventStatView { label: string; value: string }
-export interface EventExhibitorView { name: string; category: string; booth: string; hall: string; description: string; logo: string; image: string; url: string }
+export interface EventExhibitorView { name: string; category: string; booth: string; hall: string; description: string; logo: string; image: string; url: string; specs: string[] }
 export interface EventNomineeView { title: string; subtitle: string; winner: boolean; image: string }
-export interface EventAwardView { name: string; description: string; nominees: EventNomineeView[] }
+export interface EventAwardView { name: string; description: string; sponsor: string; nominees: EventNomineeView[] }
 export interface EventMilestoneView { title: string; date: string; text: string; image: string }
 export interface EventCeremonyView { time: string; name: string; venue: string; dress: string; description: string }
 export interface EventHotelView { name: string; address: string; code: string; url: string; deadline: string; distance: string; /** "Name · distance" */ line: string; /** "Code: X" or "Book by …" */ note: string }
@@ -42,6 +44,10 @@ export interface EventView {
   venueName: string; venueAddress: string; city: string; country: string; cityLine: string; venueLine: string; /** "Venue, street address, city, country": every part the organiser gave, joined. */ venueFull: string;
   /** The individual travel facts the organiser gave (empty when not given). */
   airport: string; transit: string; parking: string; access: string;
+  /** "Online" or "Hybrid" when the organiser said so; empty for an in-person event. */
+  virtualMode: string; streamUrl: string;
+  /** Venue map and floor-plan links the organiser gave (http(s) only). */
+  mapUrl: string; floorPlanUrl: string;
   organizer: string; email: string; phone: string; mailto: string; /** "tel:+441234…" (digits and a leading +), empty without a phone number. */ tel: string;
   logo: string; hero: string; images: string[]; primary: string; accent: string; badge: string;
   speakers: EventPersonView[]; featuredSpeakers: EventPersonView[]; days: EventDayView[]; tracks: EventTrackView[]; tickets: EventTicketView[];
@@ -60,8 +66,13 @@ export interface EventView {
     tagline: boolean; description: boolean; dates: boolean; countdown: boolean; venue: boolean; speakers: boolean; schedule: boolean; tickets: boolean;
     sponsors: boolean; faqs: boolean; gallery: boolean; videos: boolean; travel: boolean; exhibitors: boolean; awards: boolean; wedding: boolean; product: boolean;
     email: boolean; phone: boolean; logo: boolean; hero: boolean; booking: boolean; social: boolean;
+    virtual: boolean; map: boolean; floorPlan: boolean; organizer: boolean;
   };
   isDemo: boolean;
+  /** Admin's section visibility and order (Content Manager); applied by the design hook, never to stored data. */
+  layout: ContentLayout;
+  /** Extra sections the client or an Admin added ("Anything else to show?"), rendered in the design's style. */
+  custom: CustomSection[];
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
@@ -105,7 +116,7 @@ function priceText(price: unknown, currency: unknown): string {
 }
 
 const personView = (x: EventPerson, U: (u: unknown) => string): EventPersonView => ({
-  name: str(x.name), first: str(x.name).split(/\s+/)[0] || '', rest: str(x.name).split(/\s+/).slice(1).join(' '), role: [str(x.title), str(x.organization)].filter(Boolean).join(' · '), title: str(x.title), organization: str(x.organization),
+  kind: str(x.role), name: str(x.name), first: str(x.name).split(/\s+/)[0] || '', rest: str(x.name).split(/\s+/).slice(1).join(' '), role: [str(x.title), str(x.organization)].filter(Boolean).join(' · '), title: str(x.title), organization: str(x.organization),
   topic: str(x.topic), bio: str(x.bio), photo: U(x.photoUrl), featured: Boolean(x.isFeatured), url: U(x.socialUrl),
 });
 
@@ -131,7 +142,8 @@ function buildDays(sessions: EventSession[], trackIndex: Map<string, number>, pe
       const who = arr(s.speakerIds).map((id) => people.get(id) || '').filter(Boolean).join(', ');
       slot.sessions.push({
         title: str(s.title), who, track: trackN ? trackNames.get(str(s.trackId)) || '' : '', trackN, kindN: isBreak ? 3 : s.isKeynote ? 2 : 1, description: str(s.description), time,
-        timeRange: [str(s.startTime), str(s.endTime)].filter(Boolean).join(' – '), place: str(s.stage) || str(s.room),
+        timeRange: [str(s.startTime), str(s.endTime)].filter(Boolean).join(' – '), place: [str(s.stage), str(s.room)].filter(Boolean).join(' · '),
+        tags: arr(s.tags).map(str).filter((t) => t && t.toLowerCase() !== 'break'),
       });
     }
     const dayName = str(list[0]?.day);
@@ -175,12 +187,14 @@ export function normalizeEvent(props: EventTemplateProps, origin = ''): EventVie
   const TOP = new Set(['title', 'diamond', 'platinum']);
   const topSponsors = sponsors.filter((s) => TOP.has(s.tier));
   const otherSponsors = sponsors.filter((s) => !TOP.has(s.tier));
-  const faqs: EventFaqView[] = arr(d?.faqs).map((x) => ({ question: str(x.question), answer: str(x.answer) })).filter((x) => x.question && x.answer);
+  const faqs: EventFaqView[] = arr(d?.faqs).map((x) => ({ question: str(x.question), answer: str(x.answer), category: str(x.category) })).filter((x) => x.question && x.answer);
 
   const gallery: EventPhotoView[] = [];
-  const addPhoto = (url: unknown, caption: unknown) => { const u = U(url); if (u && !gallery.some((g) => g.url === u)) gallery.push({ url: u, caption: str(caption) }); };
-  arr(d?.gallery).filter((g) => g.type !== 'video').forEach((g) => addPhoto(g.url, g.caption || g.title));
-  arr(web.galleryPhotos as Array<{ url?: string; title?: string }> | undefined).forEach((g) => addPhoto(g.url, g.title));
+  const addPhoto = (url: unknown, caption: unknown, category: unknown = '') => { const u = U(url); if (u && !gallery.some((g) => g.url === u)) gallery.push({ url: u, caption: str(caption), category: str(category) }); };
+  arr(d?.gallery).filter((g) => g.type !== 'video').forEach((g) => addPhoto(g.url, [...new Set([str(g.caption), str(g.title)].filter(Boolean))].join(' — '), g.category));
+  arr(web.galleryPhotos as Array<{ url?: string; title?: string; category?: string }> | undefined).forEach((g) => addPhoto(g.url, g.title, g.category));
+  // Extra images the client uploaded with the brief belong in the gallery too (they were previously stored but never shown).
+  arr(req.additionalImages as string[] | undefined).forEach((u) => addPhoto(u, ''));
 
   const videos: EventVideoView[] = [];
   arr(web.featuredVideos as Array<Record<string, unknown>> | undefined).forEach((vd) => {
@@ -221,9 +235,10 @@ export function normalizeEvent(props: EventTemplateProps, origin = ''): EventVie
 
   const exhibitors: EventExhibitorView[] = arr(d?.exhibitors).filter((x) => str(x.name)).map((x) => ({
     name: str(x.name), category: str(x.category), booth: str(x.boothNumber), hall: str(x.hallSector), description: str(x.description), logo: U(x.logoUrl), image: U(x.imageUrl), url: U(x.websiteUrl),
+    specs: arr(x.specHighlights).map(str).filter(Boolean),
   }));
   const awards: EventAwardView[] = arr(d?.awardCategories).filter((c) => str(c.name)).map((c) => ({
-    name: str(c.name), description: str(c.description),
+    name: str(c.name), description: str(c.description), sponsor: str(c.sponsorName),
     nominees: arr(c.nominees).filter((n) => str(n.title)).map((n) => ({ title: str(n.title), subtitle: str(n.subtitle), winner: Boolean(n.isWinner), image: U(n.imageUrl) })),
   }));
   const w = d?.weddingStory;
@@ -246,6 +261,11 @@ export function normalizeEvent(props: EventTemplateProps, origin = ''): EventVie
   };
 
   const bookingUrl = tickets.find((t) => t.url)?.url || product.url;
+  const streamUrl = U(p?.virtualStreamUrl);
+  const virtualMode = p?.isHybrid ? 'Hybrid' : p?.isVirtual ? 'Online' : streamUrl ? 'Online' : '';
+  const mapUrl = U(v?.mapEmbedUrl);
+  const floorPlanUrl = U(v?.floorPlanUrl);
+  const organizer = str(p?.organizerName);
   const email = str(p?.organizerEmail) || str(req.contactEmail);
   const phone = str(p?.organizerPhone) || str(req.contactPhone);
   const primary = HEX.test(str(b?.primaryColor)) ? str(b?.primaryColor) : '';
@@ -260,7 +280,8 @@ export function normalizeEvent(props: EventTemplateProps, origin = ''): EventVie
     longDate, startDate, endDate, dateRange: dateRangeText(startDate, endDate), startTime, endTime, timeText: str(p?.time), timezone: str(p?.timezone), startsAtIso,
     airport: str(v?.airportInfo), transit: str(v?.metroTransit), parking: str(v?.parkingInfo), access: v?.wheelchairAccessible ? 'Step-free access to the venue.' : '',
     venueName, venueAddress, city, country, cityLine: [city, country].filter(Boolean).join(', '), venueLine: [venueName, city].filter(Boolean).join(', '), venueFull: [venueName, venueAddress, city, country].filter(Boolean).join(', '),
-    organizer: str(p?.organizerName), email, phone, mailto: email ? `mailto:${email}` : '', tel: /\d{5,}/.test(str(p?.organizerPhone).replace(/[^\d+]/g, '')) ? `tel:${str(p?.organizerPhone).replace(/[^\d+]/g, '')}` : '',
+    virtualMode, streamUrl, mapUrl, floorPlanUrl,
+    organizer, email, phone, mailto: email ? `mailto:${email}` : '', tel: /\d{5,}/.test(str(p?.organizerPhone).replace(/[^\d+]/g, '')) ? `tel:${str(p?.organizerPhone).replace(/[^\d+]/g, '')}` : '',
     logo, hero, images: arr(req.additionalImages as string[] | undefined).map(U).filter(Boolean), primary, accent, badge: str(b?.badgeText),
     speakers, featuredSpeakers: speakers.filter((s) => s.featured), days, tracks, tickets, sponsors, topSponsors, otherSponsors, faqs, gallery, videos, travel, stats, social,
     socialBy: Object.fromEntries(social.map((s) => [s.key.toLowerCase() === 'twitter' ? 'x' : s.key.toLowerCase(), s.url])),
@@ -271,7 +292,10 @@ export function normalizeEvent(props: EventTemplateProps, origin = ''): EventVie
       speakers: speakers.length > 0, schedule: days.length > 0, tickets: tickets.length > 0, sponsors: sponsors.length > 0, faqs: faqs.length > 0, gallery: gallery.length > 0,
       videos: videos.length > 0, travel: travel.length > 0, exhibitors: exhibitors.length > 0, awards: awards.length > 0, wedding: hasWedding, product: hasProduct,
       email: Boolean(email), phone: Boolean(phone), logo: Boolean(logo), hero: Boolean(hero), booking: Boolean(bookingUrl), social: social.length > 0,
+      virtual: Boolean(virtualMode || streamUrl), map: Boolean(mapUrl), floorPlan: Boolean(floorPlanUrl), organizer: Boolean(organizer),
     },
     isDemo: Boolean(props.isDemo),
+    layout: readLayout(props),
+    custom: readCustomSections(props),
   };
 }

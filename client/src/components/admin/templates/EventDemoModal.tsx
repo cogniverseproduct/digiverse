@@ -16,22 +16,18 @@ const VIEWPORTS = {
   mobile: { label: 'Mobile', width: '390px', icon: Smartphone }
 } as const;
 
-type View = 'original' | 'sample';
-
 /** URL of the standalone preview (rendered by templates/event/PreviewPage). */
-export const eventPreviewUrl = (id: string, view: View = 'original') => `/?template-preview=${encodeURIComponent(id)}${view === 'sample' ? '&view=sample' : ''}`;
+export const eventPreviewUrl = (id: string) => `/?template-preview=${encodeURIComponent(id)}`;
 
 /**
- * Full-size live preview of an integrated third-party template. `Original sample` is the upstream design with its own sample content;
- * `With sample event` shows how an organiser's details land in the same design. Desktop / Tablet / Mobile are real viewport widths.
- * Portalled to <body> because the engine stage has a blur filter that would trap `fixed`.
+ * Full-size live preview of an original DigiVerse design, filled with fictional sample content. Desktop / Tablet / Mobile are real
+ * viewport widths. Portalled to <body> because the engine stage has a blur filter that would trap `fixed`.
  */
 export const EventDemoModal: React.FC<EventDemoModalProps> = ({ template, onClose, onSelectTemplate, isSelected }) => {
   const [viewport, setViewport] = useState<keyof typeof VIEWPORTS>('desktop');
-  const [view, setView] = useState<View>('sample');
   const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => { setLoaded(false); }, [template?.id, view]);
+  useEffect(() => { setLoaded(false); }, [template?.id]);
   useEffect(() => {
     if (!template) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -42,23 +38,16 @@ export const EventDemoModal: React.FC<EventDemoModalProps> = ({ template, onClos
   }, [template, onClose]);
 
   if (!template) return null;
-  const url = eventPreviewUrl(template.id, view);
-  const s = template.source;
-  const views: [View, string][] = [['sample', 'With sample event'], ['original', 'Original sample']];
+  const url = eventPreviewUrl(template.id);
 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={`${template.name} live preview`} className="fixed inset-0 z-50 flex flex-col bg-dv-ink/80 backdrop-blur-sm">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-white px-4 py-2.5">
         <div className="min-w-0">
           <div className="truncate text-sm font-bold text-dv-ink">{template.name}</div>
-          <div className="truncate text-[11px] text-dv-muted">Design by {s.author} · {s.license} licence · <a href={s.repoUrl} target="_blank" rel="noopener noreferrer" className="underline">source</a></div>
+          <div className="truncate text-[11px] text-dv-muted">Original DigiVerse design · {template.categoryLabel} · {template.designStyle}</div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Preview content" className="flex items-center gap-1 rounded-xl border border-dv-line bg-dv-mist p-1">
-            {views.map(([k, label]) => (
-              <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${view === k ? 'bg-white text-dv-ink shadow-sm' : 'text-dv-muted hover:text-dv-ink'}`}>{label}</button>
-            ))}
-          </div>
           <div role="group" aria-label="Preview size" className="flex items-center gap-1 rounded-xl border border-dv-line bg-dv-mist p-1">
             {(Object.keys(VIEWPORTS) as (keyof typeof VIEWPORTS)[]).map((k) => {
               const V = VIEWPORTS[k];
@@ -84,10 +73,10 @@ export const EventDemoModal: React.FC<EventDemoModalProps> = ({ template, onClos
       <div className="flex min-h-0 flex-1 justify-center overflow-auto p-0 sm:p-4">
         <div className={`relative h-full bg-white transition-[width] duration-300 ${viewport === 'desktop' ? 'w-full' : 'rounded-[28px] border-[10px] border-dv-ink shadow-2xl'}`} style={{ width: VIEWPORTS[viewport].width, maxWidth: '100%' }}>
           {!loaded && <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-white text-xs text-dv-muted"><Loader2 className="h-5 w-5 animate-spin text-dv-iris-600" />Loading live preview…</div>}
-          <iframe key={`${template.id}-${view}`} title={`${template.name} live preview`} src={url} onLoad={() => setLoaded(true)} className={`h-full w-full bg-white ${viewport === 'desktop' ? '' : 'rounded-[18px]'}`} />
+          <iframe key={template.id} title={`${template.name} live preview`} src={url} onLoad={() => setLoaded(true)} className={`h-full w-full bg-white ${viewport === 'desktop' ? '' : 'rounded-[18px]'}`} />
         </div>
       </div>
-      <div className="shrink-0 bg-white px-4 py-1.5 text-[11px] text-dv-muted">{s.imageNote}</div>
+      <div className="shrink-0 bg-white px-4 py-1.5 text-[11px] text-dv-muted">Sample content for a fictional event. Your own details replace it; sections the design has no place for are added in its style.</div>
     </div>,
     document.body
   );

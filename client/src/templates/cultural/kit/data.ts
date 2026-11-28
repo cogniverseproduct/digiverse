@@ -1,6 +1,9 @@
 import type { CulturalTemplateProps } from '../types';
 import { art, monogramUri, type CulturalArtKind, type CulturalPaletteName } from './art';
-import { fmtDate, parseDate, youtubeId } from '../../sports/kit/data';
+import { fmtDate, parseDate, playlistId, youtubeId } from '../../sports/kit/data';
+import { readLayout, hideGroups, type ContentLayout } from '../../shared/integration/layout';
+import { readCustomSections, type CustomSection } from '../../shared/integration/custom';
+import { CULTURAL_HIDE } from './hide';
 
 export { fmtDate, parseDate, youtubeId };
 
@@ -23,7 +26,7 @@ export function shortenName(name: string): string {
 export interface CSocial { key: string; label: string; url: string }
 export interface CLeader { id: string; name: string; nativeName?: string; designation: string; group: string; photo?: string; hasPhoto: boolean; bio?: string; email?: string; phone?: string }
 export interface CActivity { id: string; title: string; nativeTitle?: string; category: string; description: string; schedule?: string; venue?: string; image?: string; upcoming: boolean; registration: boolean }
-export interface CEvent { id: string; title: string; nativeTitle?: string; category: string; description: string; date: Date | null; endDate: Date | null; time: string; venue: string; image?: string; url?: string; featured: boolean; status: string }
+export interface CEvent { id: string; title: string; nativeTitle?: string; category: string; description: string; date: Date | null; endDate: Date | null; time: string; venue: string; image?: string; url?: string; featured: boolean; status: string; past: boolean }
 export interface CRitual { time: string; name: string; nativeName?: string; description?: string; key: boolean }
 export interface CDay { id: string; name: string; nativeName?: string; date: Date | null; dateText: string; tithi?: string; rituals: CRitual[] }
 export interface CTheme { name: string; nativeName?: string; edition: string; concept: string; story?: string; artisan?: string; pandal?: string; lighting?: string; images: { src: string; caption: string; category: string }[]; past: { year: number; name: string; description: string; image?: string }[] }
@@ -31,7 +34,7 @@ export interface CGuide { location: string; landmark?: string; metro?: string; r
 export interface CDonation { title: string; message: string; causes: { id: string; title: string; description: string; amounts: number[] }[]; transparency: string; contact: string; taxNote?: string }
 export interface CMembership { tiers: { name: string; fee: string; benefits: string[] }[]; guidelines?: string }
 export interface CSponsor { id: string; name: string; tier: string; url?: string; logo?: string; description?: string }
-export interface CNews { id: string; title: string; nativeTitle?: string; date: Date | null; category: string; summary: string; content: string; image?: string }
+export interface CNews { id: string; title: string; nativeTitle?: string; date: Date | null; category: string; summary: string; content: string; image?: string; tags: string[] }
 export interface CPhoto { id: string; src: string; caption: string; category: string }
 export interface CVideo { id: string; embed: string; thumb: string; title: string }
 export interface CStat { value: string; label: string }
@@ -40,7 +43,7 @@ export interface NormalizedCultural {
   isPuja: boolean;
   name: string; nativeName?: string; shortName: string; initials: string; tagline: string; description: string;
   festival?: string; edition?: string; established?: number; years?: number; registration?: string;
-  place: string; city?: string; state?: string; address?: string;
+  place: string; city?: string; state?: string; address?: string; headquarters?: string; country?: string; operatingArea?: string;
   logo: string; hasLogo: boolean; cover: string; hasCover: boolean;
   brand: { primary?: string; accent?: string };
   email?: string; phone?: string; contactPerson?: string; whatsapp?: string; socials: CSocial[];
@@ -55,6 +58,9 @@ export interface NormalizedCultural {
     news: boolean; gallery: boolean; videos: boolean; sponsors: boolean; membership: boolean; donation: boolean; contact: boolean; mission: boolean;
   };
   isDemo: boolean;
+  /** Admin section visibility and order, and the client's own extra sections (shown as generated sections). */
+  layout: ContentLayout;
+  custom: CustomSection[];
 }
 
 const FESTIVALS: Record<string, string> = {
@@ -73,7 +79,7 @@ const initialsOf = (name: string): string => {
   return src.slice(0, 3).map((w) => Array.from(w)[0]).join('').toUpperCase() || 'CU';
 };
 
-export interface CulturalNormalizeOptions { art?: CulturalPaletteName; coverKind?: CulturalArtKind }
+export interface CulturalNormalizeOptions { art?: CulturalPaletteName; coverKind?: CulturalArtKind; /** Keep groups the Admin hid (Content Manager coverage). */ ignoreLayout?: boolean }
 
 export function normalizeCultural(props: Pick<CulturalTemplateProps, 'requirements' | 'culturalData' | 'website' | 'isDemo'>, opts: CulturalNormalizeOptions = {}): NormalizedCultural {
   const { requirements, culturalData: cd, website } = props;
@@ -114,12 +120,13 @@ export function normalizeCultural(props: Pick<CulturalTemplateProps, 'requiremen
 
   const events: CEvent[] = arr(cd?.events).map((e) => ({
     id: e.id, title: e.title, nativeTitle: e.titleNative, category: e.category, description: e.description, date: parseDate(e.startDate), endDate: parseDate(e.endDate),
-    time: e.time, venue: e.venue, image: e.featuredImageUrl || undefined, url: e.registrationUrl || undefined, featured: Boolean(e.isFeatured), status: e.status
+    time: e.time, venue: e.venue, image: e.featuredImageUrl || undefined, url: e.registrationUrl || undefined, featured: Boolean(e.isFeatured), status: e.status, past: false
   })).sort((a, b) => (a.date?.getTime() ?? 0) - (b.date?.getTime() ?? 0));
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const isPast = (e: CEvent) => e.status === 'completed' || (e.status !== 'ongoing' && !!e.date && (e.endDate || e.date).getTime() < today.getTime());
-  const upcoming = events.filter((e) => !isPast(e));
-  const past = events.filter(isPast).reverse();
+  events.forEach((e) => { e.past = isPast(e); });
+  const upcoming = events.filter((e) => !e.past);
+  const past = events.filter((e) => e.past).reverse();
   const nextEvent = upcoming.find((e) => e.featured) || upcoming[0];
 
   const days: CDay[] = arr(cd?.pujaSchedule).map((d) => ({
@@ -152,20 +159,32 @@ export function normalizeCultural(props: Pick<CulturalTemplateProps, 'requiremen
 
   const sponsors: CSponsor[] = arr(cd?.sponsors).map((s) => ({ id: s.id, name: s.name, tier: s.tier, url: s.websiteUrl, logo: s.logoUrl || undefined, description: s.description }));
   const news: CNews[] = arr(cd?.news).filter((n) => n.isPublished !== false).map((n) => ({
-    id: n.id, title: n.title, nativeTitle: n.titleNative, date: parseDate(n.publishedAt), category: n.category, summary: n.summary, content: n.content, image: n.coverImageUrl || undefined
+    id: n.id, title: n.title, nativeTitle: n.titleNative, date: parseDate(n.publishedAt), category: n.category, summary: n.summary, content: n.content, image: n.coverImageUrl || undefined, tags: arr(n.tags).filter(Boolean)
   })).sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
 
   const photos: CPhoto[] = [];
   const addPhoto = (src: string | undefined, caption: string, category: string) => {
     if (src && src.trim() && !photos.some((p) => p.src === src)) photos.push({ id: `ph-${photos.length}`, src, caption, category });
   };
-  arr(cd?.gallery).forEach((g) => addPhoto(g.imageUrl || g.thumbnailUrl, g.caption || g.title || '', g.category || 'Gallery'));
+  arr(cd?.gallery).forEach((g) => addPhoto(g.imageUrl || g.thumbnailUrl, [g.title, g.caption].filter((x) => x && x.trim()).filter((x, i, a) => a.indexOf(x) === i).join(' — '), g.category || 'Gallery'));
   arr(website?.galleryPhotos).forEach((g) => addPhoto(g.url, g.title || '', g.category || 'Gallery'));
   arr(theme?.images).forEach((g) => addPhoto(g.src, g.caption, g.category));
 
   const videos: CVideo[] = [];
+  // Links the client entered at intake (videos and playlists) come first, then the synced featured videos.
+  arr(requirements?.youtubeUrls).forEach((u, i) => {
+    const vid = youtubeId(u);
+    if (vid && !videos.some((x) => x.embed.endsWith(`/${vid}`))) videos.push({ id: `yt-${i}`, embed: `https://www.youtube-nocookie.com/embed/${vid}`, thumb: `https://img.youtube.com/vi/${vid}/hqdefault.jpg`, title: `Video ${videos.length + 1}` });
+  });
+  arr(requirements?.youtubePlaylistUrls).forEach((u, i) => {
+    const list = playlistId(u);
+    if (list) videos.push({ id: `pl-${i}`, embed: `https://www.youtube-nocookie.com/embed/videoseries?list=${list}`, thumb: '', title: `Playlist ${i + 1}` });
+  });
   arr(website?.featuredVideos).forEach((v) => {
     if (!v.embedUrl || videos.some((x) => x.embed === v.embedUrl)) return;
+    const list = /videoseries\?list=([\w-]+)/.exec(v.embedUrl)?.[1];
+    if (list) { if (!videos.some((x) => x.embed.endsWith(`list=${list}`))) videos.push({ id: v.id, embed: `https://www.youtube-nocookie.com/embed/videoseries?list=${list}`, thumb: '', title: v.title }); return; }
+    if (v.videoId && videos.some((x) => x.embed.endsWith(`/${v.videoId}`))) return;
     if (v.provider === 'google_drive') {
       // A Drive video is embedded through Drive's own player, so only a genuine Drive file URL is accepted. It has no thumbnail we may
       // hotlink (a public Drive thumbnail needs credentials), so the design draws a plain play tile.
@@ -192,11 +211,11 @@ export function normalizeCultural(props: Pick<CulturalTemplateProps, 'requiremen
   if (leaders.length) stats.push({ value: String(leaders.length), label: 'Committee members' });
 
   const description = toStr(org?.description) || toStr(requirements?.aboutText);
-  return {
+  const view: NormalizedCultural = {
     isPuja, name, nativeName: toStr(org?.nativeName) || undefined, shortName: shortenName(name), initials,
     tagline: toStr(org?.tagline), description,
     festival, edition: theme?.edition || undefined, established, years, registration: toStr(org?.registrationNumber) || undefined,
-    place, city, state, address,
+    place, city, state, address, headquarters: toStr(org?.headquarters) || undefined, country: toStr(org?.country) || undefined, operatingArea: toStr(org?.operatingArea) || undefined,
     logo: logoUrl || monogramUri(initials, primary || '#7A1414', accent || '#F1A23A'), hasLogo: Boolean(logoUrl),
     cover: coverUrl || art(kind, name, palette), hasCover: Boolean(coverUrl),
     brand: { primary, accent },
@@ -209,8 +228,17 @@ export function normalizeCultural(props: Pick<CulturalTemplateProps, 'requiremen
       news: news.length > 0, gallery: photos.length > 0, videos: videos.length > 0, sponsors: sponsors.length > 0, membership: Boolean(membership), donation: Boolean(donation),
       contact: Boolean(email || phone || address || socials.length)
     },
-    isDemo: Boolean(props.isDemo)
+    isDemo: Boolean(props.isDemo),
+    layout: readLayout(props),
+    custom: readCustomSections(props),
   };
+  if (opts.ignoreLayout) return view;
+  const shown = hideGroups(view, view.layout, CULTURAL_HIDE);
+  // A list emptied by hiding one of its parts (past events, for example) must not leave an empty section behind.
+  shown.has = { ...shown.has, events: shown.has.events && shown.events.length > 0, leadership: shown.has.leadership && shown.leaders.length > 0 };
+  if (!shown.events.length) shown.nextEvent = undefined;
+  else if (shown.nextEvent && !shown.events.includes(shown.nextEvent)) shown.nextEvent = shown.upcoming[0];
+  return shown;
 }
 
 export { art };

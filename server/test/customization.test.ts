@@ -6,6 +6,8 @@ import assert from 'node:assert';
 describe('Phase 6: Design Customization Studio & Design Variations', () => {
   let adminToken = '';
   let projectId = '';
+  // AI section regeneration exists only for the generic (non-template-library) website; template-library sites refuse it.
+  let genericProjectId = '';
 
   before(async () => {
     // Authenticate Admin operator
@@ -48,6 +50,23 @@ describe('Phase 6: Design Customization Studio & Design Variations', () => {
         Authorization: `Bearer ${adminToken}`
       }
     });
+    const genericRes = await fetch(`${baseUrl}/api/projects`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ organizationName: `Studio Generic Club ${Date.now()}`, category: 'community', tagline: 'A community club', aboutText: 'About the club.' })
+    });
+    genericProjectId = (await genericRes.json()).project.id;
+    await fetch(`${baseUrl}/api/projects/${genericProjectId}/generate`, { method: 'POST', headers: { Authorization: `Bearer ${adminToken}` } });
+  });
+
+  test('section regeneration is refused for a template-library (Cultural) website: it would invent content', async () => {
+    const res = await fetch(`${baseUrl}/api/projects/${projectId}/regenerate-section`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ section: 'events' })
+    });
+    assert.strictEqual(res.status, 400);
+    assert.match((await res.json()).error, /Content Manager/);
   });
 
   test('should reject customization on non-existent project with 404', async () => {
@@ -86,7 +105,7 @@ describe('Phase 6: Design Customization Studio & Design Variations', () => {
   });
 
   test('should regenerate hero section with AI via POST /api/projects/:id/regenerate-section', async () => {
-    const res = await fetch(`${baseUrl}/api/projects/${projectId}/regenerate-section`, {
+    const res = await fetch(`${baseUrl}/api/projects/${genericProjectId}/regenerate-section`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -103,7 +122,7 @@ describe('Phase 6: Design Customization Studio & Design Variations', () => {
   });
 
   test('should regenerate events section with AI', async () => {
-    const res = await fetch(`${baseUrl}/api/projects/${projectId}/regenerate-section`, {
+    const res = await fetch(`${baseUrl}/api/projects/${genericProjectId}/regenerate-section`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -119,7 +138,7 @@ describe('Phase 6: Design Customization Studio & Design Variations', () => {
   });
 
   test('should regenerate executive committee leadership with AI', async () => {
-    const res = await fetch(`${baseUrl}/api/projects/${projectId}/regenerate-section`, {
+    const res = await fetch(`${baseUrl}/api/projects/${genericProjectId}/regenerate-section`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

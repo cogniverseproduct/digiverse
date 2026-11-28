@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Award, Briefcase, CheckCircle2, Code2, GraduationCap, History, Image as ImageIcon, Layers, Layout, Link2, User, AlertCircle, X } from 'lucide-react';
 import type { PortfolioArchetype } from '../../../types/portfolio';
 import { getProfession, type ProjectFieldKey } from '../../../templates/portfolio/professions';
 import { getPortfolioTemplateById, isLegacyTemplateId, LEGACY_TEMPLATES, PORTFOLIO_TEMPLATES } from '../../../templates/portfolio/registry';
 import { PortfolioTemplateSelector } from '../templates/PortfolioTemplateSelector';
 import GalleryAndVideoSection from '../media/GalleryAndVideoSection';
+import { CustomSectionsEditor } from '../content/CustomSectionsEditor';
 import {
-  type FieldErrors, type IntakeForm, newId, emptyProject, validateAll, pruneBlank
+  type FieldErrors, type IntakeForm, newId, emptyProject, validateAll, pruneBlank, buildRequirements
 } from './model';
+import { portfolioCoverage } from './coverage';
+import { CoverageSummary } from '../CoverageSummary';
 import { AddButton, EntryCard, GalleryInput, ImageInput, Section, SelectField, StepHeading, TextArea, TextField, inputCls } from './ui';
 
 export interface StepProps {
@@ -340,6 +343,8 @@ export const ReviewStep: React.FC<StepProps & { onJump: (step: number) => void }
   const legacy = isLegacyTemplateId(form.template.templateId) ? LEGACY_TEMPLATES[form.template.templateId] : null;
   const problems = validateAll(form, archetype);
   const mismatch = active && active.archetype !== archetype;
+  // Native vs generated sections for the selected design, from the same normaliser, adapter and section list the renderer uses.
+  const coverage = useMemo(() => { try { return portfolioCoverage(buildRequirements(form, archetype)); } catch { return null; } }, [form, archetype]);
   const row = (label: string, n: number, step: number) => (
     <li key={label} className="flex items-center justify-between border-b border-dv-line py-1.5 text-xs last:border-0">
       <span className="text-dv-ink-2">{label}</span>
@@ -378,6 +383,12 @@ export const ReviewStep: React.FC<StepProps & { onJump: (step: number) => void }
           {row('Achievements and certifications', f.achievements.length + f.certifications.length, 7)}
           {row('Images', (f.profilePhoto ? 1 : 0) + (f.coverImage ? 1 : 0) + f.additionalImages.length + f.projects.filter((p) => p.image).length, 8)}
         </ul>
+      </section>
+
+      {coverage && <CoverageSummary templateName={form.template.templateName || 'This design'} native={coverage.native} injected={coverage.injected} />}
+
+      <section className="rounded-2xl border border-dv-line bg-white p-4 shadow-sm" aria-label="Anything else to show">
+        <CustomSectionsEditor title="Anything else to show?" custom={form.customSections || []} setCustom={(c) => set({ customSections: c })} />
       </section>
 
       {problems.length > 0 ? (

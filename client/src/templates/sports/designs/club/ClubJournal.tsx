@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, fmtTime, normalizeSports, scoreText } from '../../kit/data';
 import { DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, SpReveal, StandingsTable, mapsUrl, scrollToId, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;0,9..144,900;1,9..144,500&family=Source+Serif+4:wght@400;600&display=swap';
 const HEAD = 'Fraunces, Georgia, serif';
@@ -17,7 +19,9 @@ export const ClubJournal: React.FC<SportsTemplateProps> = (props) => {
   const rest = d.news.slice(1, 4);
   const rule = 'border-[#2A2418]';
   const kick = 'text-[11px] font-bold uppercase tracking-[0.25em]';
-  const nav = ([d.has.news && ['News', 'cj-news'], d.has.standings && ['Table', 'cj-table'], d.has.players && ['Teams', 'cj-teams'], d.has.history && ['History', 'cj-history'], d.has.gallery && ['Photographs', 'cj-photos'], ['Contact', 'cj-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([d.has.news && ['News', 'cj-news'], d.has.standings && ['Table', 'cj-table'], d.has.players && ['Teams', 'cj-teams'], d.has.history && ['History', 'cj-history'], d.has.gallery && ['Photographs', 'cj-photos'], ['Contact', 'cj-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'club-journal', { head: HEAD, body: BODY, bg: '#F5F1E8', fg: '#2A2418', primary: d.brand.primary || '#2A2418', accent: red, surface: '#EFE8D8', shape: { radius: '0px', card: 'ruled', rule: 'double', headingWeight: 900, headingSize: 1.875, eyebrow: 'caps', alternate: false, width: '72rem', pad: '2.5rem' } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const today = fmtDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
   return (
@@ -55,6 +59,7 @@ export const ClubJournal: React.FC<SportsTemplateProps> = (props) => {
 
         {d.has.sponsors && <section aria-label="Advertisers" className={`border-t ${rule} py-5 text-center`}><span className={kick}>Advertisements: </span>{d.sponsors.map((s, i) => <span key={s.id} className="text-sm italic">{i ? ' · ' : ''}{s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer" className="hover:underline">{s.name}</a> : s.name}</span>)}</section>}
 
+        {sup.node}
         <section id="cj-contact" className={`scroll-mt-4 grid gap-8 border-t-4 border-double ${rule} py-10 md:grid-cols-2`}>
           <div><h2 className="text-3xl font-black" style={{ fontFamily: HEAD }}>Letters to the editor</h2><p className="mt-2 text-sm italic opacity-75">Write to the club, or visit us.</p><div className="mt-4 space-y-1">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-4" itemClass="inline-flex items-center gap-2 border border-[#2A2418]/50 px-3 py-1.5 text-xs uppercase tracking-widest hover:bg-white" />}</div>
           <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} buttonStyle={{ background: red }} cls={{ input: 'w-full border border-[#2A2418]/50 bg-white/50 px-3 py-2.5 text-sm focus:border-[#2A2418] focus:outline-none', button: 'px-6 py-2.5 text-xs font-bold uppercase tracking-[0.25em] text-white', note: 'text-sm italic' }} />

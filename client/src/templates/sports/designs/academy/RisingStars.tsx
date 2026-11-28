@@ -3,6 +3,8 @@ import { Star } from 'lucide-react';
 import type { SportsTemplateProps } from '../../types';
 import { batchesByDay, fmtDate, normalizeSports } from '../../kit/data';
 import { DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, SpReveal, mapsUrl, scrollToId, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700&display=swap';
 const HEAD = 'Fredoka, system-ui, sans-serif';
@@ -19,7 +21,9 @@ export const RisingStars: React.FC<SportsTemplateProps> = (props) => {
   const [lb, setLb] = useState<number | null>(null);
   const week = batchesByDay(d.batches);
   const ages = d.ageGroups.length ? d.ageGroups : Array.from(new Set(d.programmes.map((p) => p.ageGroup).filter(Boolean)));
-  const nav = ([ages.length > 0 && ['Age groups', 'rs-ages'], d.has.programmes && ['Programmes', 'rs-programmes'], d.has.batches && ['This week', 'rs-week'], d.has.staff && ['Coaches', 'rs-coaches'], d.has.admission && ['Join', 'rs-join'], ['Contact', 'rs-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([ages.length > 0 && ['Age groups', 'rs-ages'], d.has.programmes && ['Programmes', 'rs-programmes'], d.has.batches && ['This week', 'rs-week'], d.has.staff && ['Coaches', 'rs-coaches'], d.has.admission && ['Join', 'rs-join'], ['Contact', 'rs-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'rising-stars', { head: HEAD, body: SANS, bg: '#FFF7EE', fg: '#2B1055', primary: purple, accent: orange, surface: '#FFEEDD', shape: { radius: '2rem', card: 'raised', headingWeight: 700, headingSize: 2.5, eyebrow: 'caps', alternate: true, align: 'center' } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const pill = 'rounded-full px-4 py-1.5 text-sm font-bold';
   const h2 = 'text-4xl font-semibold sm:text-5xl';
   const card = 'rounded-[2rem] bg-white p-6 shadow-[0_8px_0_0_rgba(43,16,85,0.08)] ring-1 ring-[#2B1055]/10';
@@ -57,6 +61,7 @@ export const RisingStars: React.FC<SportsTemplateProps> = (props) => {
       {d.has.gallery && <section className="mx-auto max-w-6xl px-5 pb-20"><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden rounded-[2rem]"><SmartImg src={p.src} seed={p.id} kind="action" palette="sunrise" alt={p.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
       {d.has.news && <section className="mx-auto max-w-6xl px-5 pb-20"><h2 className={h2} style={{ fontFamily: HEAD }}>News</h2><div className="mt-6 grid gap-5 md:grid-cols-3">{d.news.slice(0, 3).map((n) => <article key={n.id} className={`${card} overflow-hidden p-0`}><SmartImg src={n.image} seed={n.title} kind="action" palette="sunrise" alt="" className="aspect-video w-full object-cover" /><div className="p-5"><div className="text-xs font-bold uppercase" style={{ color: pink }}>{fmtDate(n.date)}</div><h3 className="mt-1 text-lg font-semibold leading-snug" style={{ fontFamily: HEAD }}>{n.title}</h3></div></article>)}</div></section>}
 
+      {sup.node}
       <section id="rs-contact" className="scroll-mt-16 px-5 pb-20"><div className="mx-auto grid max-w-6xl gap-10 rounded-[2.5rem] p-8 md:p-12 lg:grid-cols-2" style={{ background: `${orange}2E` }}>
         <div><h2 className={h2} style={{ fontFamily: HEAD }}>Say hello!</h2><p className="mt-2 font-semibold text-[#2B1055]/75">Ask a question or book a free trial.</p><div className="mt-5 space-y-1.5 font-semibold">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold shadow-sm hover:bg-[#FFF7EE]" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} topics={['Book a free trial', 'Age groups', 'Fees', 'Something else']} withPhone buttonStyle={{ background: pink }} cls={{ input: 'w-full rounded-2xl border-2 border-transparent bg-white px-4 py-3 text-sm font-semibold placeholder:text-[#2B1055]/45 focus:border-[#7A2E8E] focus:outline-none', button: 'rounded-full px-8 py-3 text-base font-bold text-white shadow-lg', note: 'text-sm font-bold' }} />

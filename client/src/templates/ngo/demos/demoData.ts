@@ -1,5 +1,6 @@
 import type { NGOWebsiteData } from '../../../types/ngo';
 import type { NgoArchetypeId } from '../ids';
+import type { ClientRequirements, GeneratedWebsite } from '../../../types/admin';
 
 /**
  * Fictional sample organisations used only for library previews and tests, always behind a "Sample content" label.
@@ -9,7 +10,7 @@ import type { NgoArchetypeId } from '../ids';
 const base = (archetype: NgoArchetypeId): NGOWebsiteData => ({
   schemaVersion: '1.0', archetype,
   profile: { name: '', tagline: '', missionStatement: '', visionStatement: '', coreValues: [], aboutDescription: '', operationalRegions: [], headquartersAddress: '', contactEmail: '', contactPhone: '' },
-  branding: { primaryColor: '#1f6f5c', accentColor: '#e0a526', typographyStyle: 'humanist' },
+  branding: { primaryColor: '', accentColor: '', typographyStyle: 'humanist' },
   programs: [], impactStats: [], campaigns: [], causes: [], leadership: [],
   volunteering: { enabled: false, headline: '', description: '', opportunities: [] }, volunteerSubmissions: [], collectionCenters: [],
   donationModel: { headline: '', donationTiers: [], customAmountAllowed: false, taxDeductible: false, enquiryOnly: true }, donationEnquiries: [],
@@ -61,6 +62,39 @@ export function getNgoDemoData(archetype: NgoArchetypeId): NGOWebsiteData {
   ];
   d.supportInfo = { headline: 'Other ways to help', text: 'Tell your neighbours about us, donate spare kitchen items or lend a skill. Contact the office to find out what we need this month.' };
   d.dataAvailability = { ...d.dataAvailability, programs: true, impactStats: true, leadership: true, volunteering: true, stories: true, faqs: true };
+
+  if (archetype === 'institutional_foundation') {
+    d.profile = {
+      ...d.profile, name: 'Harrowgate Foundation', tagline: 'Patient funding for lasting change', foundedYear: '1987', registrationNumber: 'SAMPLE-0000',
+      legalRegisteredName: 'The Harrowgate Charitable Foundation (sample)', aboutDescription: 'The Harrowgate Foundation funds education, health and community programmes over the long term. This is sample content for a fictional organisation.',
+      missionStatement: 'To fund ideas that outlast their first grant.', visionStatement: 'Communities that have what they need to thrive.',
+      contactEmail: 'grants@harrowgate.example', websiteUrl: 'https://harrowgate.example',
+    };
+    d.reports = [
+      { id: 'r1', title: 'Annual review 2026', financialYear: '2025–26', type: 'annual_report', fileUrl: 'https://harrowgate.example/annual-review-2026.pdf', publishDate: '2026-09-01' },
+      { id: 'r2', title: 'Audited accounts 2026', financialYear: '2025–26', type: 'financial_statement', fileUrl: 'https://harrowgate.example/accounts-2026.pdf', publishDate: '2026-09-01' },
+    ];
+    d.partners = [
+      { id: 'pa1', name: 'Northgate Trust', tier: 'foundation', contributionSummary: 'Co-funds the learning programme.' },
+      { id: 'pa2', name: 'City Learning Network', tier: 'institutional' },
+    ];
+    d.dataAvailability = { ...d.dataAvailability, reports: true, partners: true };
+  }
+  if (archetype === 'cause_charity') {
+    d.profile = {
+      ...d.profile, name: 'Clearstream Relief', tagline: 'Safe water and emergency help, where it is needed most',
+      aboutDescription: 'Clearstream Relief responds to floods and droughts with clean water, shelter kits and long-term repairs. This is sample content for a fictional organisation.',
+      contactEmail: 'help@clearstream.example', websiteUrl: 'https://clearstream.example',
+    };
+    d.causes = [
+      { id: 'c1', title: 'Safe water', description: 'Filters, wells and repairs for families without clean water.', icon: '', urgencyLevel: 'high' },
+      { id: 'c2', title: 'Shelter', description: 'Emergency shelter kits after floods.', icon: '', urgencyLevel: 'ongoing' },
+    ];
+    d.collectionCenters = [
+      { id: 'cc1', centerName: 'Harbour Row hall', city: 'Riverbend', address: '3 Harbour Row', contactPerson: 'Desk team', contactPhone: '+00 000 000 0000', timings: 'Mon–Sat, 10:00–17:00', acceptedItems: ['Blankets', 'Water containers'] },
+    ];
+    d.dataAvailability = { ...d.dataAvailability, causes: true, collectionCenters: true };
+  }
   return d;
 }
 
@@ -69,4 +103,35 @@ export function getMinimalNgoData(archetype: NgoArchetypeId): NGOWebsiteData {
   const d = base(archetype);
   d.profile = { ...d.profile, name: 'Tiny Trust', contactEmail: 'office@tiny-trust.example' };
   return d;
+}
+
+/** Per-template sample name and line, so each design's preview reads like an organisation of its own kind. */
+export interface NgoDemoOverride { name?: string; tagline?: string; about?: string; mission?: string }
+
+/**
+ * Demo payload for one template, shaped like a real generated project (requirements + website + ngoData). The preview route
+ * always marks it as sample content.
+ */
+export function buildNgoDemo(templateId: string, templateName: string, archetype: NgoArchetypeId, over: NgoDemoOverride = {}): { requirements: ClientRequirements; ngoData: NGOWebsiteData; website: GeneratedWebsite } {
+  let ngoData = getNgoDemoData(archetype);
+  const baseName = ngoData.profile.name;
+  if (over.name && baseName && over.name !== baseName) {
+    // Carry the template's sample name through every sample field (about text, e-mail and web domains) so the preview reads
+    // as one organisation.
+    const slug = (x: string) => x.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const baseDomain = (ngoData.profile.contactEmail || '').split('@')[1] || '';
+    let json = JSON.stringify(ngoData).split(baseName).join(over.name);
+    if (baseDomain) json = json.split(baseDomain).join(`${slug(over.name)}.example`);
+    ngoData = JSON.parse(json) as typeof ngoData;
+    if (ngoData.profile.legalRegisteredName) ngoData.profile = { ...ngoData.profile, legalRegisteredName: `${over.name} (sample)` };
+  }
+  ngoData.profile = { ...ngoData.profile, ...(over.name ? { name: over.name } : {}), ...(over.tagline ? { tagline: over.tagline } : {}) };
+  if (over.about) ngoData.profile = { ...ngoData.profile, aboutDescription: `${over.about} This is sample content for a fictional organisation.` };
+  if (over.mission) ngoData.profile = { ...ngoData.profile, missionStatement: over.mission };
+  const selectedTemplate = { templateId, templateVersion: '1.0.0', templateName, websiteCategory: archetype, selectedAt: '2027-01-01T00:00:00.000Z' };
+  const requirements = {
+    organizationName: ngoData.profile.name, category: 'ngo_social', ngoArchetype: archetype, contactEmail: ngoData.profile.contactEmail, selectedTemplate, ngoData,
+  } as unknown as ClientRequirements;
+  const website = { selectedTemplate, ngoData } as unknown as GeneratedWebsite;
+  return { requirements, ngoData, website };
 }

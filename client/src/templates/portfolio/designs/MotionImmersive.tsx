@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { Moon, Play, Sun } from 'lucide-react';
 import type { PortfolioTemplateProps } from '../types';
 import { normalizePortfolio } from '../kit/data';
-import { BackgroundBlock, PfReveal, SmartImg, SocialRow, mailto, scrollToId, useActiveSection, useFonts } from '../kit/ui';
+import { PfReveal, SmartImg, SocialRow, mailto, scrollToId, useActiveSection, useFonts } from '../kit/ui';
+import { usePortfolioSupplements } from '../kit/supplements';
+import { withSupplementNav } from '../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Syne:wght@500;700;800&family=Manrope:wght@300;400;500;600&display=swap';
 const DISPLAY = 'Syne, Manrope, sans-serif';
@@ -25,7 +27,9 @@ export const MotionImmersive: React.FC<PortfolioTemplateProps> = (props) => {
     : { bg: '#07060F', fg: '#F2EEFF', mute: 'rgba(242,238,255,.62)', card: '#12101F', line: 'rgba(242,238,255,.12)', glow: 'rgba(168,85,247,.35)' };
   const ring = (d.projects.length ? d.projects : []).slice(0, 8);
   const n = Math.max(ring.length, 1);
-  const nav = [d.has.projects && ['Reel', 'mi-reel'], d.has.media && ['Showreel', 'mi-show'], d.bio && ['About', 'mi-about'], ['Contact', 'mi-contact']].filter(Boolean) as [string, string][];
+  const navBase = [d.has.projects && ['Reel', 'mi-reel'], d.has.media && ['Showreel', 'mi-show'], d.bio && ['About', 'mi-about'], ['Contact', 'mi-contact']].filter(Boolean) as [string, string][];
+  const sup = usePortfolioSupplements(d, 'motion-immersive', { head: DISPLAY, body: SANS, bg: t.bg, fg: t.fg, primary: '#A855F7', accent: '#A855F7', surface: t.card, shape: { radius: '1.5rem', card: 'outline', headingWeight: 700, headingSize: 3, eyebrow: 'caps', alternate: false, align: 'center' } });
+  const nav = withSupplementNav(navBase, sup.nav);
 
   return (
     <div id="mi-top" className="relative min-h-screen overflow-x-clip transition-colors duration-500" style={{ background: t.bg, color: t.fg, fontFamily: SANS }}>
@@ -97,7 +101,7 @@ export const MotionImmersive: React.FC<PortfolioTemplateProps> = (props) => {
           <PfReveal><h2 className="text-center text-4xl font-extrabold sm:text-6xl" style={{ fontFamily: DISPLAY }}>Showreel</h2></PfReveal>
           <PfReveal delay={100} from="scale" className="mt-10 overflow-hidden rounded-3xl border" style={{ borderColor: t.line, boxShadow: `0 40px 100px -40px ${t.glow}` }}>
             <div className="relative aspect-video bg-black">
-              {vid ? <iframe title={d.videos[0].title} src={`${d.videos[0].embed}?autoplay=1&rel=0`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full" /> : (
+              {vid ? <iframe title={d.videos[0].title} src={`${d.videos[0].embed}${d.videos[0].embed.includes('?') ? '&' : '?'}autoplay=1&rel=0`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full" /> : (
                 <button type="button" onClick={() => setVid(true)} aria-label="Play showreel" className="group absolute inset-0"><SmartImg src={d.videos[0].thumb} seed="reel" alt="" className="h-full w-full object-cover opacity-80 transition group-hover:opacity-100" /><span className="absolute inset-0 flex items-center justify-center"><span className="flex h-20 w-20 items-center justify-center rounded-full bg-white/90 text-black shadow-2xl transition group-hover:scale-110"><Play className="h-8 w-8 translate-x-0.5 fill-current" /></span></span></button>
               )}
             </div>
@@ -119,7 +123,7 @@ export const MotionImmersive: React.FC<PortfolioTemplateProps> = (props) => {
       )}
 
       {/* Contact */}
-      <BackgroundBlock d={d} id="mi-background" theme={{ text: t.fg, muted: t.mute, border: t.line, accent: '#A855F7', font: DISPLAY }} />
+      {sup.node}
 
       <section id="mi-contact" className="scroll-mt-4 px-5 pb-24 pt-16 text-center">
         <PfReveal><h2 className="mx-auto max-w-3xl text-[clamp(2rem,7vw,5rem)] font-extrabold leading-[1.02]" style={{ fontFamily: DISPLAY }}>Have a world that needs building?</h2></PfReveal>

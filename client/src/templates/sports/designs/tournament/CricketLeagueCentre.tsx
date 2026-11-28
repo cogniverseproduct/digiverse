@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, fmtDay, fmtRange, fmtTime, normalizeSports, scoreText } from '../../kit/data';
 import { DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, StandingsTable, mapsUrl, scrollToId, useActiveSection, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap';
 const HEAD = 'Rajdhani, system-ui, sans-serif';
@@ -14,11 +16,13 @@ export const CricketLeagueCentre: React.FC<SportsTemplateProps> = (props) => {
   const cyan = d.brand.accent || '#58D0E8';
   const t = d.tournament;
   const [lb, setLb] = useState<number | null>(null);
-  const sections = useMemo(() => ([
+  const sectionsBase = useMemo(() => ([
     ['Overview', 'cl-overview'], d.has.standings && ['Points table', 'cl-table'], d.has.fixtures && ['Fixtures', 'cl-fixtures'], d.has.results && ['Results', 'cl-results'],
     d.has.bracket && ['Playoffs', 'cl-playoffs'], d.has.teams && ['Teams', 'cl-teams'], d.has.venues && ['Grounds', 'cl-grounds'], d.has.rules && ['Playing conditions', 'cl-rules'],
     d.has.news && ['News', 'cl-news'], d.has.gallery && ['Gallery', 'cl-gallery'], ['Contact', 'cl-contact']
   ].filter(Boolean) as [string, string][]), [d]);
+  const sup = useSportsSupplements(d, 'cricket-league-centre', { head: HEAD, body: SANS, bg: '#04182C', fg: '#E3F8FF', primary: cyan, accent: cyan, surface: '#06223D', onPrimary: '#04182C', shape: { radius: '0.75rem', card: 'outline', headingCase: 'uppercase', headingWeight: 700, headingSize: 2.25, eyebrow: 'caps', alternate: false } });
+  const sections = withSupplementNav(sectionsBase, sup.nav);
   const active = useActiveSection(sections.map(([, id]) => id));
   const card = 'border border-white/10 bg-[#06263F]';
   const h2 = 'text-3xl font-bold uppercase tracking-wide';
@@ -59,6 +63,7 @@ export const CricketLeagueCentre: React.FC<SportsTemplateProps> = (props) => {
           {d.has.gallery && <section id="cl-gallery" className="scroll-mt-6"><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden"><SmartImg src={p.src} seed={p.id} kind="cricket" palette="ocean" alt={p.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
           {d.has.sponsors && <section aria-label="Partners" className="border-y border-white/10 py-6"><ul className="flex flex-wrap justify-center gap-x-10 gap-y-2 text-xl font-bold uppercase text-white/40" style={{ fontFamily: HEAD }}>{d.sponsors.map((s) => <li key={s.id}>{s.name}</li>)}</ul></section>}
 
+          {sup.node}
           <section id="cl-contact" className="scroll-mt-6 grid gap-8 lg:grid-cols-2">
             <div><h2 className={h2} style={{ fontFamily: HEAD, color: cyan }}>League office</h2><div className="mt-4 space-y-1.5">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-4" itemClass="inline-flex items-center gap-2 border border-white/20 px-3 py-1.5 text-xs uppercase tracking-widest hover:bg-white/10" />}</div>
             <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} topics={['Team entry', 'Fixtures', 'Media', 'Other']} buttonStyle={{ background: cyan }} cls={{ input: 'w-full border border-white/20 bg-[#06263F] px-4 py-3 text-sm placeholder:text-white/40 focus:border-white/50 focus:outline-none', button: 'px-8 py-3 text-sm font-bold uppercase tracking-widest text-[#031B34]', note: 'text-sm text-white/70' }} />

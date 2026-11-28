@@ -35,7 +35,7 @@ describe('Phase 5: AI Website Generation Engine & Multi-Archetype Synthesis', ()
     superAdminToken = superData.token;
   });
 
-  test('should enforce authentication on generation and Admin-only design editing', async () => {
+  test('should enforce authentication on generation and content editing', async () => {
     const unauthRes = await fetch(`${baseUrl}/api/projects/proj_fake/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Connection: 'close' },
@@ -44,8 +44,17 @@ describe('Phase 5: AI Website Generation Engine & Multi-Archetype Synthesis', ()
     assert.strictEqual(unauthRes.status, 401);
     await unauthRes.text();
 
-    // Design customization is Admin-only: the Super Admin is refused before any project lookup.
-    const forbidRes = await fetch(`${baseUrl}/api/projects/proj_fake/customize`, {
+    const anonCustomize = await fetch(`${baseUrl}/api/projects/proj_fake/customize`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Connection: 'close' },
+      body: JSON.stringify({})
+    });
+    assert.strictEqual(anonCustomize.status, 401);
+    await anonCustomize.text();
+
+    // Content and design editing is open to the tenant's Admin and to the Super Admin (cross-tenant oversight, audited as
+    // themselves); the request reaches the project lookup, which reports the unknown project.
+    const superRes = await fetch(`${baseUrl}/api/projects/proj_fake/customize`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -54,8 +63,8 @@ describe('Phase 5: AI Website Generation Engine & Multi-Archetype Synthesis', ()
       },
       body: JSON.stringify({})
     });
-    assert.strictEqual(forbidRes.status, 403);
-    await forbidRes.text();
+    assert.strictEqual(superRes.status, 404);
+    await superRes.text();
   });
 
   test('should synthesize website for cultural society with heritage editorial layout', () => {

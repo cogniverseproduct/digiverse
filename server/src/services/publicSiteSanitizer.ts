@@ -114,5 +114,8 @@ function stripDriveLinkFields(node: any): void {
     if (Array.isArray(node[field])) node[field] = node[field].filter((v: unknown) => !isDriveLink(v));
   }
   delete node.googleDriveMediaFolders;
+  // Every engine (Sports and Portfolio included): a media item is delivered by its proxy/embed URL, so the bare Drive file id
+  // is an internal reference and is not published.
+  if ('driveFileId' in node && ('url' in node || 'imageUrl' in node || 'thumbnailUrl' in node || 'photoUrl' in node || 'logoUrl' in node || 'embedUrl' in node)) delete node.driveFileId;
   Object.values(node).forEach(stripDriveLinkFields);
 }

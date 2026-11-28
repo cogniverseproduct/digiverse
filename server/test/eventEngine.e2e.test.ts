@@ -182,6 +182,34 @@ describe('Event engine: validation, strict data, RSVP, media', () => {
     assert.match(res.data.error, /belongs to/);
   });
 
+  test('a retired first-library id is accepted, stored unchanged, kept strict and published (it renders its mapped design)', async () => {
+    const r = requirementsFor('conference_seminar', 'summit-keynote', 'E2E Retired Id');
+    r.selectedTemplate = { ...metaFor('summit-keynote'), templateId: 'conference-shift26', templateName: 'Shift 26 (retired)' } as typeof r.selectedTemplate;
+    const created = await call('POST', '/api/projects', { requirements: r }, adminToken);
+    assert.equal(created.status, 201, created.text);
+    const id = created.data.project.id;
+    assert.equal(created.data.project.requirements.selectedTemplate.templateId, 'conference-shift26', 'the stored id is never rewritten');
+
+    const gen = await call('POST', `/api/projects/${id}/generate`, {}, adminToken);
+    assert.equal(gen.status, 200, gen.text);
+    const site = gen.data.project.generatedWebsite;
+    assert.equal(site.selectedTemplate.templateId, 'conference-shift26');
+    assert.equal(site.eventData.profile.name, 'E2E Retired Id');
+    assert.equal(site.eventData.sponsors.length, 0, 'strict path: no invented sponsors');
+    assert.equal(site.eventData.profile.organizerPhone, undefined, 'strict path: no invented phone');
+    assert.ok(!JSON.stringify(site.eventData).match(/Bangalore|Kolkata|Rick Astley|event\.internal|\+91 80/), 'strict path: no placeholder data');
+
+    const wrong = await call('PUT', `/api/projects/${id}`, { eventCategory: 'launch_reveal', selectedTemplate: r.selectedTemplate }, adminToken);
+    assert.equal(wrong.status, 400, 'a retired id keeps its own category');
+
+    const published = await call('POST', `/api/projects/${id}/publish`, { siteSlug: 'e2e-event-retired-id' }, adminToken);
+    assert.equal(published.status, 200, published.text);
+    const live = await call('GET', '/api/live/e2e-event-retired-id');
+    assert.equal(live.status, 200, live.text);
+    assert.equal(live.data.generatedWebsite.selectedTemplate.templateId, 'conference-shift26');
+    assert.equal(live.data.generatedWebsite.eventData.speakers[0].name, 'Asha Rao');
+  });
+
   test('publishing needs no payment or client approval for any engine', async () => {
     const created = await call('POST', '/api/projects', {
       requirements: { organizationName: 'E2E Open Association', category: 'professional', organizationType: 'professional', contactEmail: 'open@e2e.example', tagline: 'Open', aboutText: 'A fictional association.' }

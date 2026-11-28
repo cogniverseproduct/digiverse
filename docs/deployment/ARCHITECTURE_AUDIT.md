@@ -25,7 +25,7 @@ Browser request path:
 |---|---|
 | `/`, `/admin`, `/preview/<token>`, any deep link | static `client/dist/index.html` (SPA fallback, `/(.*)`) |
 | `/assets/<hash>.js` | static file; if it no longer exists -> rewrite to the function -> JSON/text **404, `no-store`** (new) |
-| `/ngo-templates/*`, `/event-templates/*`, `/images/*` | static files from `client/public` |
+| `/images/*` (including the Event and Social & NGO template cards) | static files from `client/public` |
 | `/api/*` | rewrite `/api/(.*)` -> `/api` -> `api/index.js` -> Express (original path preserved) |
 | `/live/<slug>` | rewrite -> `api/index.js` -> `routes/render.ts` (SEO shell + embedded site data) |
 | `/live/<slug>/<sub>`, `/live` | no rewrite matches -> SPA shell (works client-side; no SEO tags) |

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { CulturalTemplateProps } from '../../types';
 import type { CEvent } from '../../kit/data';
+import { useCulturalSupplements } from '../../kit/supplements';
 import { DemoBadge, EnquiryForm, Img, MembershipBlock, Nav, PhotoWall, Reveal, SocialRow, SponsorTiers, VideoGrid, mapsUrl, scrollToId, useCulturalFonts } from '../../kit/ui';
 import { fmtDate, normalizeCultural } from '../../kit/data';
 
@@ -22,13 +23,14 @@ export const ModernFestivalOrganization: React.FC<CulturalTemplateProps> = (prop
   const [day, setDay] = useState(0);
   const marquee = [...d.events.map((e) => e.title), ...d.activities.map((a) => a.title)].slice(0, 10);
   const items = ([d.has.events && ['Lineup', 'mf-line'], d.has.activities && ['Programme', 'mf-prog'], d.has.gallery && ['Highlights', 'mf-gallery'], d.has.videos && ['Watch', 'mf-watch'], d.has.sponsors && ['Partners', 'mf-partners'], d.has.membership && ['Join', 'mf-join'], ['Contact', 'mf-contact']].filter(Boolean) as [string, string][]);
+  const sup = useCulturalSupplements(d, 'modern-festival-organization', { head: HEAD, body: BODY, bg: '#0A0A0F', fg: '#FFFFFF', primary: hot, accent: sun, surface: '#15151D', shape: { radius: '0px', card: 'filled', headingCase: 'uppercase', headingWeight: 700, headingTracking: '-0.05em', headingSize: 3.5, eyebrow: 'caps', alternate: true } });
 
   return (
     <div id="mf-top" className="sp-root min-h-screen bg-[#0A0A0F] text-white" style={{ fontFamily: BODY }}>
       <DemoBadge show={d.isDemo} />
       <Nav
         brand={<button type="button" onClick={() => scrollToId('mf-top')} className="flex items-center gap-2 text-lg font-bold uppercase tracking-tight" style={{ fontFamily: HEAD }}><span className="inline-block h-3 w-3 rotate-45" style={{ background: hot }} aria-hidden />{d.shortName}</button>}
-        items={items} cta={d.has.events ? ['Lineup', 'mf-line'] : undefined}
+        items={items} more={sup.nav} cta={d.has.events ? ['Lineup', 'mf-line'] : undefined}
         cls={{ bar: 'sticky top-0 z-40 border-b border-white/10 bg-[#0A0A0F]/80 backdrop-blur-md', link: 'px-3 py-2 text-xs font-bold uppercase tracking-widest opacity-70 hover:opacity-100', active: '!opacity-100', cta: 'bg-[#FFD23F] px-4 py-2 text-xs font-bold uppercase tracking-widest text-black', mobilePanel: 'border-t border-white/10 bg-[#0A0A0F]' }}
       />
 
@@ -76,6 +78,7 @@ export const ModernFestivalOrganization: React.FC<CulturalTemplateProps> = (prop
 
       {d.has.membership && d.membership && <section id="mf-join" className="scroll-mt-20 py-20"><div className="mx-auto max-w-6xl px-5"><Reveal><h2 className="mb-8 text-5xl font-bold uppercase tracking-tighter" style={{ fontFamily: HEAD }}>Join us</h2></Reveal><MembershipBlock membership={d.membership} cls={{ tier: 'border border-white/20 bg-white/[0.04] p-6', fee: 'mt-2 text-4xl font-bold', note: 'max-w-2xl text-sm opacity-75' }} /></div></section>}
 
+      {sup.node}
       <section id="mf-contact" className="scroll-mt-20 py-20 text-black" style={{ background: sun }}>
         <div className="mx-auto grid max-w-6xl gap-10 px-5 md:grid-cols-2">
           <div><h2 className="text-5xl font-bold uppercase leading-none tracking-tighter sm:text-7xl" style={{ fontFamily: HEAD }}>Be there.</h2><div className="mt-6 space-y-1.5 font-medium">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 border-2 border-black px-4 py-2 text-xs font-bold uppercase tracking-widest hover:bg-black hover:text-white" />}</div>

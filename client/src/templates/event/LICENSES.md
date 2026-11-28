@@ -1,25 +1,49 @@
-# Third-party licences in the Event library
+# Licences: Event template library
 
-Each template's upstream licence text is copied unchanged beside its bundle in `client/public/event-templates/<template-id>/LICENSE`, with a `CREDITS.md` that lists what is third-party and what DigiVerse changed. They ship with the site.
+Scope: everything under `client/src/templates/event/`, the shared engine it uses in `client/src/templates/shared/`, and
+`client/public/images/event-templates/`.
 
-| Template id | Upstream | Licence | Copyright holder |
-| --- | --- | --- | --- |
-| `conference-shift26` | Novpix/free-html-templates @ 9765e79 (`templates/event-conference`) | MIT | Novpix LLC (ZumaTools), 2026 |
-| `wedding-evermore` | Novpix/free-html-templates @ 9765e79 (`templates/wedding`) | MIT | Novpix LLC (ZumaTools), 2026 |
-| `launch-aube` | Novpix/free-html-templates @ 9765e79 (`templates/coming-soon`) | MIT | Novpix LLC (ZumaTools), 2026 |
-| `festival-ondo` | 8bsite/event-website-template @ 690d121 (`index.html`, native build) | MIT | 8B (https://8b.com), 2026 |
-| `festival-cutshort` | 8bsite/film-festival-website-template @ ebc5b7e (`index.html`, native build) | MIT | 8B (https://8b.com), 2026 |
-| `exhibition-nocturna` | 8bsite/art-gallery-website-template @ 6e42c9d (`index.html`, native build) | MIT | 8B (https://8b.com), 2026 |
-| `exhibition-wrenfield` | 8bsite/museum-website-template @ 8a523f4 (`index.html`, native build) | MIT | 8B (https://8b.com), 2026 |
+## Summary
 
-## What the licences cover
+| Material | Licence / ownership | Notes |
+| --- | --- | --- |
+| The 56 template designs (`designs/`), the kit (`kit/`), `sections.ts`, the registry and the demo content | Original work for DigiVerse. Same terms as the rest of this repository. | No third-party code, markup, CSS or copy. See EVENT_TEMPLATE_SOURCES.md. |
+| Shared page and Dynamic Content Integration Engine (`../shared/`) | Original work for DigiVerse. | Shared with the Social & NGO library. |
+| Procedural artwork (SVG generated in code from the event's name) | Original work for DigiVerse. | No image files, no stock photographs. |
+| Card screenshots (`client/public/images/event-templates/*.jpg`) | Original work for DigiVerse. | Captured from the real preview route, showing fictional sample content. |
+| Web fonts | SIL Open Font License 1.1, served by Google Fonts. See below. | Loaded by the visitor's browser at run time, not bundled. |
+| `react`, `react-dom`, `tailwindcss`, `lucide-react` | MIT / ISC (existing project dependencies). | |
 
-- **Code, markup, styles, scripts**: MIT. Free to use, modify and use for clients provided the licence text stays with the copy (it does).
-- **Artwork** (hero illustration, avatars, florals, botanical line art, venue map): original vector art released with the code under the same MIT licence.
-- **Fonts**: loaded from Google Fonts at run time, SIL Open Font License 1.1 (SHIFT/26: the families named in its page; Evermore: Cormorant Garamond, Pinyon Script, Jost; Aube: Cormorant Garamond, Manrope; ONDO: Asta Sans; Cut Short: Stack Sans Headline, Notch and Text; Nocturna: Host Grotesk and Pliant; Wrenfield: the families named in its page). For the 8B templates this is the authors' statement in their upstream CREDITS.md; it was not independently confirmed for every family.
-- **Photographs, videos, icon packs, JavaScript libraries, analytics**: none are included. The upstream pages of ONDO, Cut Short, Nocturna and Wrenfield reference 29, 15, 19 and 24 Unsplash photographs (Unsplash License, not MIT; every author is listed as "(unknown)" upstream, so no per-photo provenance exists); they are not shipped and not loaded on client sites, and only the labelled original-template previews load them from Unsplash.
-- **Attribution**: Evermore's footer line "Template by ZumaTools" and the 8B templates' footer line "Design: 8B" (a link to https://8b.com/) are kept on client sites. No template requires any other visible credit.
+No attribution notice is required on a generated client website for any of the above.
 
-## Not covered
+## Fonts
 
-The names, people, venues, dates and copy shown in the "Original template sample" previews belong to the fictional sample content. DigiVerse's own fictional "Sample content" previews use invented names on reserved `.example` domains and no photographs.
+Families used across the 56 templates (101): Abril Fatface, Albert Sans, Alegreya, Alegreya Sans, Amatic SC, Anton,
+Archivo, Archivo Black, Atkinson Hyperlegible, Audiowide, Baloo 2, Barlow, Barlow Semi Condensed, Be Vietnam Pro,
+Big Shoulders Display, Bodoni Moda, Bowlby One, Bricolage Grotesque, Bungee, Chakra Petch, Cinzel, Cormorant Infant,
+Crimson Pro, DM Sans, EB Garamond, Exo 2, Figtree, Gilda Display, Gloock, Hanken Grotesk, Hind, IBM Plex Mono,
+IBM Plex Sans, IBM Plex Serif, Instrument Sans, Instrument Serif, Inter, Inter Tight, Italiana, JetBrains Mono,
+Josefin Sans, Josefin Slab, Jost, Karla, Krona One, Lato, Lexend, Libre Baskerville, Libre Caslon Text, Libre Franklin,
+Lilita One, Limelight, Lora, Manrope, Marcellus SC, Merriweather, Michroma, Montserrat, Mulish, Newsreader, Noto Sans,
+Nunito, Nunito Sans, Onest, Orbitron, Oswald, Outfit, Playfair Display, Plus Jakarta Sans, Poppins, Prata, Public Sans,
+Quicksand, Rajdhani, Raleway, Red Hat Display, Red Hat Text, Righteous, Rozha One, Rubik, Rubik Mono One, Saira,
+Schibsted Grotesk, Shrikhand, Sora, Source Sans 3, Source Serif 4, Space Grotesk, Space Mono, Spectral, Syne, Teko,
+Tenor Sans, Titillium Web, Unbounded, Urbanist, Work Sans, Yeseva One, Young Serif.
+
+**Verified 2026-11-27** against the public `google/fonts` repository: every family's folder is under `ofl/` (SIL Open Font
+License 1.1), none under `apache/` or `ufl/`. The OFL allows use on websites, including commercial client sites. It forbids
+selling the font files on their own and reusing a Reserved Font Name for a modified font; the templates load the fonts
+unmodified, so neither applies. Attribution is not required on a client site.
+
+During this check one family, Syncopate, was found under `apache/` (Apache-2.0). Apache-2.0 would also have allowed this
+use, but the library records every font as OFL, so Neon Night was moved to Krona One (OFL). The unit test
+`server/test/unit/eventTemplateLibrary.test.ts` fails if a design loads a known non-OFL family or a font its registry
+tokens do not declare.
+
+Not covered by this check: the full `OFL.txt` of each family was not read, only the repository folder it lives in.
+
+## Retired third-party bundles
+
+The first Event library shipped seven MIT-licensed HTML bundles (Novpix LLC / ZumaTools and 8B, 2026) with their own
+`LICENSE` and `CREDITS.md` files. They were removed on 2026-11-27 together with their card images; nothing from them is used
+by the current designs, so no notice is owed. The record of what they were is in EVENT_TEMPLATE_SOURCES.md.

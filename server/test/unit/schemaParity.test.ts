@@ -61,8 +61,8 @@ describe('schema definition', () => {
     // If this fails you changed a table, column, constraint or index. Existing Postgres databases skip
     // the upgrade when schema_version >= SCHEMA_VERSION, so BUMP SCHEMA_VERSION in schema.ts, then
     // update both values below.
-    assert.equal(SCHEMA_VERSION, 5);
-    assert.equal(schemaFingerprint(), PINNED_FINGERPRINT_FOR_VERSION_5);
+    assert.equal(SCHEMA_VERSION, 6);
+    assert.equal(schemaFingerprint(), PINNED_FINGERPRINT_FOR_VERSION_6);
   });
 
   test('a second initialisation is a no-op and keeps all data (Postgres upgrade path)', async () => {
@@ -155,5 +155,6 @@ describe('database driver selection guards', () => {
   });
 });
 
-// Fingerprint of the schema at SCHEMA_VERSION 5 (tables, columns, constraints, indexes).
-const PINNED_FINGERPRINT_FOR_VERSION_5 = '0071aff40cf9e55d728fbdd54f11758ffc131e9e738bffdcc688cb84fb0e6500';
+// Fingerprint of the schema at SCHEMA_VERSION 6 (tables, columns, constraints, indexes).
+// v6 (2026-11-27): project_revisions.requirements_json and revision_kind (content snapshots for rollback).
+const PINNED_FINGERPRINT_FOR_VERSION_6 = 'd425e2af6a6ef97a36d47a0c364ae86dd7a8b7b404637aff1904acfc55e56231';

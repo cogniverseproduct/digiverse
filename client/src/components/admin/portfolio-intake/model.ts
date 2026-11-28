@@ -1,6 +1,8 @@
 import type { ClientRequirements, SelectedTemplateMetadata } from '../../../types/admin';
 import type { PortfolioArchetype, PortfolioWebsiteData } from '../../../types/portfolio';
 import { getProfession } from '../../../templates/portfolio/professions';
+import { normalizeCustomSections } from '../../../templates/shared/integration/custom';
+import type { CustomDraft } from '../content/CustomSectionsEditor';
 
 /* ------------------------------------------------------------------ entries */
 
@@ -34,6 +36,8 @@ export interface IntakeForm {
   resumeUrl: string; socialLinks: Record<string, string>;
   // 10 design
   template: SelectedTemplateMetadata;
+  /** "Anything else to show?": sections for content the steps above do not ask about (optional; older drafts lack it). */
+  customSections?: CustomDraft[];
 }
 
 export const STEP_TITLES = [
@@ -51,7 +55,8 @@ export function emptyForm(template: SelectedTemplateMetadata): IntakeForm {
     experience: [], skills: [], education: [], projects: [], achievements: [], certifications: [], publications: [], services: [], testimonials: [],
     profilePhoto: '', coverImage: '', additionalImages: [], googleDriveGalleryUrl: '', googleDriveVideoUrl: '', googleDriveVideoUrls: [], youtubeUrls: [], youtubePlaylistUrls: [],
     resumeUrl: '', socialLinks: {},
-    template
+    template,
+    customSections: []
   };
 }
 
@@ -187,6 +192,7 @@ export function buildRequirements(form: IntakeForm, archetype: PortfolioArchetyp
   const socialLinks = Object.fromEntries(Object.entries(f.socialLinks).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim()]));
   // Video links given on individual projects are added to the site's video list (YouTube links are embedded).
   const youtubeUrls = [...new Set([...f.youtubeUrls, ...f.projects.map((p) => p.videoUrl.trim()).filter(Boolean)])];
+  const custom = normalizeCustomSections(f.customSections || []);
   const period = (x: ExperienceEntry) => [x.startDate.trim(), x.current ? 'Present' : x.endDate.trim()].filter(Boolean).join(' – ');
 
   const portfolioData: PortfolioWebsiteData = {
@@ -256,7 +262,8 @@ export function buildRequirements(form: IntakeForm, archetype: PortfolioArchetyp
     enabledSections: { hero: true, events: false, about: true, committee: false, gallery: true, contact: true },
     events: [], committee: [], gallery: [],
     portfolioData,
-    selectedTemplate: f.template
+    selectedTemplate: f.template,
+    ...(custom.length ? { customSections: custom } : {})
   } as ClientRequirements;
 }
 

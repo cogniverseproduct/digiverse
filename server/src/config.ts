@@ -151,8 +151,8 @@ export function getProductionConfigProblems(): string[] {
   if (isVercelRuntime() && !readEnv('DATABASE_URL')) {
     problems.push('DATABASE_URL is not set: SQLite cannot be used on Vercel, so every database request will fail.');
   }
-  if (isVercelRuntime() && !readEnv('BLOB_READ_WRITE_TOKEN')) {
-    problems.push('BLOB_READ_WRITE_TOKEN is not set: logo/hero/image uploads will be refused.');
+  if (isVercelRuntime() && !readEnv('GOOGLE_DRIVE_API_KEY') && !readEnv('GOOGLE_ACCESS_TOKEN')) {
+    problems.push('GOOGLE_DRIVE_API_KEY is not set: Google Drive images, galleries and videos will not load.');
   }
   if (readEnv('PUBLISH_MOCK_MODE')?.toLowerCase() === 'true' && process.env.NODE_ENV === 'production') {
     problems.push('PUBLISH_MOCK_MODE=true: publishing is simulated (ignored on Vercel).');

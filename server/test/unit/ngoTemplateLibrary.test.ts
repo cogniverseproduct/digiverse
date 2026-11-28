@@ -2,84 +2,157 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { parseHTML } from 'linkedom';
 
 import { NGO_TEMPLATES, getNgoTemplateById, getNgoTemplatesByArchetype } from '../../../client/src/templates/ngo/registry.ts';
-import { ALL_NGO_TEMPLATE_IDS, NGO_ARCHETYPE_IDS, NGO_TEMPLATE_IDS_BY_ARCHETYPE, isNgoTemplateIdLite, archetypeOfNgoTemplate } from '../../../client/src/templates/ngo/ids.ts';
-import { bindTemplate, visibleText } from '../../../client/src/templates/ngo/engine/mapping.ts';
+import {
+  ALL_NGO_TEMPLATE_IDS, NGO_ARCHETYPE_IDS, NGO_TEMPLATE_IDS_BY_ARCHETYPE, LEGACY_NGO_LIBRARY_IDS, DEFAULT_NGO_TEMPLATE_ID,
+  isNgoTemplateIdLite, archetypeOfNgoTemplate, resolveNgoTemplateId
+} from '../../../client/src/templates/ngo/ids.ts';
+import { NGO_SECTIONS } from '../../../client/src/templates/ngo/sections.ts';
+import { NGO_GROUPS } from '../../../client/src/templates/ngo/kit/integration.ts';
 import { normalizeNgo } from '../../../client/src/templates/ngo/kit/data.ts';
 import { getNgoDemoData, getMinimalNgoData } from '../../../client/src/templates/ngo/demos/demoData.ts';
 import { STEPS, emptyForm, buildRequirements, validateStep, validateAll, pruneBlank, mergeDraft } from '../../../client/src/components/admin/ngo-intake/model.ts';
 import {
-  NGO_TEMPLATE_IDS_BY_ARCHETYPE as SERVER_IDS, ALL_NGO_TEMPLATE_IDS as SERVER_ALL, validateNgoFields, ngoArchetypeForTemplate, isNgoLibraryTemplate, isNgoReqs
+  NGO_TEMPLATE_IDS_BY_ARCHETYPE as SERVER_IDS, ALL_NGO_TEMPLATE_IDS as SERVER_ALL, RETIRED_NGO_LIBRARY_IDS as SERVER_RETIRED, validateNgoFields, ngoArchetypeForTemplate,
+  isNgoLibraryTemplate, isNgoReqs, isLegacyNgoTemplate, resolveNgoTemplateId as serverResolve, usesNgoLibraryTemplate
 } from '../../src/services/ngoCatalog.js';
 import { sanitizeWebsiteForPublic } from '../../src/services/publicSiteSanitizer.js';
 import { normalizeNGODataStrict } from '../../src/services/aiGenerator.js';
+import {
+  FORBIDDEN_NAME, HEX, assertDesignMatchesTokens, assertDistinct, assertFictionalDemo, assertPreviewImage, clientRoot, pascal, readDesign
+} from '../helpers/designLibrary.ts';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const clientRoot = path.resolve(here, '../../../client');
-const bundle = (id: string, file = '') => path.join(clientRoot, 'public/ngo-templates', id, file);
-const parse = (html: string) => parseHTML(html).document as unknown as Document;
-const ALLOWED_LICENSES = ['MIT', 'Apache-2.0', 'BSD-3-Clause', 'ISC', 'CC0-1.0'];
 const PAYMENT = /\b(pan\s*number|ifsc|upi|account\s*number|80g|razorpay|stripe|paypal|checkout)\b/i;
+const FOLDER = { grassroots_ngo: 'grassroots', institutional_foundation: 'institutional', cause_charity: 'cause' } as const;
+/** Content each archetype's designs must render with their own components (everything else may be generated in their style). */
+const SIGNATURE: Record<(typeof NGO_ARCHETYPE_IDS)[number], string[][]> = {
+  grassroots_ngo: [['programs'], ['volunteer', 'stories', 'stats', 'updates']],
+  institutional_foundation: [['programs', 'updates'], ['reports', 'legal']],
+  cause_charity: [['programs', 'causes', 'centres'], ['stats', 'updates', 'stories']]
+};
 const metaFor = (id: string) => {
   const t = getNgoTemplateById(id)!;
-  return { templateId: t.id, templateVersion: '1', templateName: t.name, websiteCategory: t.archetype, selectedAt: new Date().toISOString(), designTokens: {} } as never;
+  return { templateId: t.id, templateVersion: t.version, templateName: t.name, websiteCategory: t.archetype, selectedAt: new Date().toISOString(), designTokens: {} } as never;
 };
 
 describe('NGO template library: registry and catalog', () => {
-  test('the three archetypes exist and registry, ids and server catalog agree exactly', () => {
+  test('the three archetypes each have eight designs, and registry, ids and server catalog agree exactly', () => {
     assert.deepEqual([...NGO_ARCHETYPE_IDS], ['grassroots_ngo', 'institutional_foundation', 'cause_charity']);
+    assert.equal(ALL_NGO_TEMPLATE_IDS.length, 24);
     assert.deepEqual([...NGO_TEMPLATES.map((t) => t.id)].sort(), [...ALL_NGO_TEMPLATE_IDS].sort());
     assert.deepEqual([...SERVER_ALL].sort(), [...ALL_NGO_TEMPLATE_IDS].sort());
     for (const a of NGO_ARCHETYPE_IDS) {
-      assert.deepEqual([...SERVER_IDS[a]].sort(), [...NGO_TEMPLATE_IDS_BY_ARCHETYPE[a]].sort(), `server ids for ${a}`);
+      assert.equal(NGO_TEMPLATE_IDS_BY_ARCHETYPE[a].length, 8, `${a} has eight designs`);
+      assert.deepEqual([...SERVER_IDS[a]], [...NGO_TEMPLATE_IDS_BY_ARCHETYPE[a]], `server ids for ${a}`);
       assert.deepEqual(getNgoTemplatesByArchetype(a).map((t) => t.id).sort(), [...NGO_TEMPLATE_IDS_BY_ARCHETYPE[a]].sort(), `registry for ${a}`);
+      assert.equal(DEFAULT_NGO_TEMPLATE_ID[a], NGO_TEMPLATE_IDS_BY_ARCHETYPE[a][0]);
     }
   });
 
   test('ids are unique kebab-case and disjoint from the other engines', async () => {
     assert.equal(new Set(ALL_NGO_TEMPLATE_IDS).size, ALL_NGO_TEMPLATE_IDS.length);
-    const { ALL_SPORTS_IDS } = await import('../../../client/src/templates/sports/ids.ts').catch(() => ({ ALL_SPORTS_IDS: [] as string[] })) as { ALL_SPORTS_IDS?: string[] };
+    const { ALL_EVENT_TEMPLATE_IDS } = await import('../../../client/src/templates/event/ids.ts') as { ALL_EVENT_TEMPLATE_IDS: string[] };
     const { ALL_CULTURAL_IDS } = await import('../../../client/src/templates/cultural/ids.ts') as { ALL_CULTURAL_IDS: string[] };
-    const others = new Set([...(ALL_SPORTS_IDS || []), ...ALL_CULTURAL_IDS]);
-    for (const id of ALL_NGO_TEMPLATE_IDS) {
+    const { ALL_SPORTS_IDS } = await import('../../../client/src/templates/sports/ids.ts').catch(() => ({ ALL_SPORTS_IDS: [] as string[] })) as { ALL_SPORTS_IDS?: string[] };
+    const others = new Set([...ALL_EVENT_TEMPLATE_IDS, ...ALL_CULTURAL_IDS, ...(ALL_SPORTS_IDS || [])]);
+    for (const id of [...ALL_NGO_TEMPLATE_IDS, ...Object.keys(LEGACY_NGO_LIBRARY_IDS)]) {
       assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/);
       assert.ok(!others.has(id), `${id} collides with another engine`);
       assert.ok(isNgoTemplateIdLite(id));
       assert.equal(archetypeOfNgoTemplate(id), ngoArchetypeForTemplate(id));
       assert.ok(isNgoLibraryTemplate(id));
     }
-    assert.equal(isNgoTemplateIdLite('ngo_impact'), false, 'legacy ids are not library ids');
   });
 
-  test('every template is a real third-party template with a verified source, an allowed licence and nothing invented', () => {
-    for (const t of NGO_TEMPLATES) {
-      const s = t.source;
-      assert.equal(s.kind, 'adapted', t.id);
-      assert.ok(ALLOWED_LICENSES.includes(s.license), `${t.id} licence ${s.license}`);
-      assert.match(s.repoUrl, /^https:\/\/github\.com\/[^/]+\/[^/]+$/, t.id);
-      assert.match(s.commit, /^[0-9a-f]{7,40}$/, `${t.id} commit`);
-      assert.match(s.retrievedAt, /^\d{4}-\d{2}-\d{2}$/);
-      assert.ok(s.copyright.length > 10 && s.author && s.name, `${t.id} attribution`);
-      assert.ok(s.sampleTokens.length >= 3, `${t.id} needs sample tokens for the leftover-content gate`);
-      assert.ok(s.changes.length > 0 && s.imageNote.length > 20);
-      assert.ok(t.highlights.length >= 3 && t.description.length > 60 && t.designStyle.length > 10);
-      assert.ok(!/lorem|nova|untitled|placeholder/i.test(`${t.name} ${t.tagline} ${t.description}`), `${t.id} copy`);
+  test('retired first-library ids map to a real design of the same archetype, identically on client and server; ngo_* cards are untouched', () => {
+    assert.deepEqual({ ...SERVER_RETIRED }, { ...LEGACY_NGO_LIBRARY_IDS });
+    const formerArchetype: Record<string, string> = { 'grassroots-folder-tabs': 'grassroots_ngo', 'grassroots-kilnfield': 'grassroots_ngo', 'cause-open-rivers': 'cause_charity' };
+    assert.deepEqual(Object.keys(LEGACY_NGO_LIBRARY_IDS).sort(), Object.keys(formerArchetype).sort());
+    for (const [old, now] of Object.entries(LEGACY_NGO_LIBRARY_IDS)) {
+      assert.ok((ALL_NGO_TEMPLATE_IDS as readonly string[]).includes(now), `${old} maps to a current design`);
+      assert.equal(resolveNgoTemplateId(old), now);
+      assert.equal(serverResolve(old), now);
+      assert.equal(archetypeOfNgoTemplate(old), formerArchetype[old], `${old} stays in its archetype`);
+      assert.equal(getNgoTemplateById(old)?.id, now, 'the registry resolves a stored retired id');
+      assert.ok(usesNgoLibraryTemplate({ selectedTemplate: { templateId: old } } as never), `${old} keeps the strict library path (and payment stripping)`);
+      assert.equal(validateNgoFields({ ngoArchetype: formerArchetype[old], selectedTemplate: { templateId: old } } as never, 'ngo_social'), null);
+    }
+    for (const legacy of ['ngo_impact', 'ngo_grassroots', 'ngo_charity']) {
+      assert.ok(isLegacyNgoTemplate(legacy));
+      assert.equal(resolveNgoTemplateId(legacy), undefined, `${legacy} keeps the earlier inline renderer`);
+      assert.equal(isNgoLibraryTemplate(legacy), false);
+      assert.equal(validateNgoFields({ selectedTemplate: { templateId: legacy } } as never, 'ngo_social'), null);
+    }
+    for (const bad of ['nope', '', 'summit-keynote', 'Village-Voices']) {
+      assert.equal(resolveNgoTemplateId(bad), undefined, bad);
+      assert.equal(serverResolve(bad), undefined, bad);
     }
   });
 
-  test('each template ships its own LICENSE (matching the declared licence), CREDITS, mapping and a real preview image', () => {
+  test('every template has complete metadata, a real screenshot and an original-source record', () => {
     for (const t of NGO_TEMPLATES) {
-      for (const f of ['index.html', 'LICENSE', 'CREDITS.md', 'mapping.json']) assert.ok(fs.existsSync(bundle(t.id, f)), `${t.id}/${f}`);
-      const lic = fs.readFileSync(bundle(t.id, 'LICENSE'), 'utf8');
-      if (t.source.license === 'MIT') assert.match(lic, /Permission is hereby granted, free of charge/, t.id);
-      if (t.source.license === 'Apache-2.0') assert.match(lic, /Apache License/, t.id);
-      assert.ok(lic.includes(t.source.copyright.replace(/^Copyright \(c\) /, '').split(' (')[0]), `${t.id} copyright line matches LICENSE`);
-      const img = path.join(clientRoot, 'public', t.previewImage);
-      assert.ok(fs.existsSync(img) && fs.statSync(img).size > 20_000, `${t.id} preview image`);
-      assert.ok(Array.isArray(JSON.parse(fs.readFileSync(bundle(t.id, 'mapping.json'), 'utf8')).rules));
+      assert.ok(t.name.length > 3 && !FORBIDDEN_NAME.test(t.name), `${t.id}: descriptive name`);
+      assert.ok(t.description.length > 80 && t.tagline && t.designStyle.length > 10 && t.designDirection && t.badge, `${t.id}: copy`);
+      assert.ok(!/lorem|untitled|placeholder/i.test(`${t.name} ${t.tagline} ${t.description}`), `${t.id} copy`);
+      assert.ok(t.highlights.length >= 4, `${t.id}: highlights`);
+      for (const k of ['primaryColor', 'accentColor', 'background', 'textColor', 'secondaryColor'] as const) assert.match(t.tokens[k], HEX, `${t.id}: ${k}`);
+      assert.match(t.version, /^\d+\.\d+\.\d+$/);
+      assert.equal(t.animation.reducedMotion, 'static', `${t.id}: reduced motion handled`);
+      assert.equal(t.source.kind, 'original', `${t.id}: original implementation (no third-party code)`);
+      assert.ok(t.source.inspiration.length > 0, `${t.id}: inspiration recorded`);
+      assert.match(t.source.note, /SIL Open Font License/, `${t.id}: fonts are recorded as OFL`);
+      assertPreviewImage(t.id, t.previewImage, 'ngo-templates');
+    }
+  });
+
+  test('declared sections are the design’s own sections, and each archetype’s signature content is native', () => {
+    for (const t of NGO_TEMPLATES) {
+      assert.deepEqual(t.sections.map((s) => s.id), NGO_SECTIONS[t.id].map(([g]) => g), `${t.id}: registry sections come from sections.ts`);
+      assert.equal(new Set(t.sections.map((s) => s.id)).size, t.sections.length, `${t.id}: no duplicate sections`);
+      for (const anyOf of SIGNATURE[t.archetype]) {
+        assert.ok(anyOf.some((g) => t.sections.some((s) => s.id === g)), `${t.id}: renders one of ${anyOf.join('/')} natively`);
+      }
+    }
+  });
+
+  test('each template has its own design identity: no two share a font pairing, a palette, a name or a direction', () => {
+    assertDistinct(NGO_TEMPLATES);
+  });
+
+  test('Event and NGO designs never share a font pairing or a palette either', async () => {
+    const { EVENT_TEMPLATES } = await import('../../../client/src/templates/event/registry.ts');
+    assertDistinct([...EVENT_TEMPLATES, ...NGO_TEMPLATES]);
+  });
+
+  test('every design file exists in its archetype folder, is wired by the dispatcher and loads exactly the fonts and colours its tokens declare', () => {
+    const dispatcher = fs.readFileSync(path.join(clientRoot, 'src/templates/ngo/NgoTemplateDispatcher.tsx'), 'utf8');
+    for (const [a, folder] of Object.entries(FOLDER)) assert.ok(dispatcher.includes(`${a}: '${folder}'`), `dispatcher maps ${a} to ${folder}`);
+    for (const t of NGO_TEMPLATES) {
+      const d = readDesign('ngo', FOLDER[t.archetype], t.id);
+      assertDesignMatchesTokens(t.id, d, t.tokens, pascal(t.id), /useNgoView\(props\)/);
+      assert.ok(d.src.includes(`const id = '${t.id}'`) || d.src.includes(`id="${t.id}"`), `${t.id}: section ids are prefixed with its own id`);
+      assert.match(d.src, /<NgoDesign\b/, `${t.id}: renders through the shared page (nav, supplements, contact, footer)`);
+      // Information only: no donate buttons, payment wording or bank details in a design.
+      assert.ok(!/\b(donate|donation|upi|ifsc|80g|bank|account number)\b/i.test(d.src), `${t.id}: no donation or payment wording`);
+    }
+    const files = fs.readdirSync(path.join(clientRoot, 'src/templates/ngo/designs'), { recursive: true }).filter((f) => String(f).endsWith('.tsx'));
+    assert.equal(files.length, 24, 'one file per design, nothing left over');
+  });
+
+  test('the retired HTML-bundle engine and its files are gone; the shared code no longer references them', () => {
+    for (const old of Object.keys(LEGACY_NGO_LIBRARY_IDS)) assert.ok(!fs.existsSync(path.join(clientRoot, 'public/images/ngo-templates', `${old}.jpg`)), `${old}.jpg was removed`);
+    assert.ok(!fs.existsSync(path.join(clientRoot, 'public/ngo-templates')) && !fs.existsSync(path.join(clientRoot, 'src/templates/ngo/engine')));
+    const live = ['src/templates/ngo/NgoLiveFrame.tsx', 'src/templates/ngo/PreviewPage.tsx', 'src/templates/ngo/NgoTemplateDispatcher.tsx', 'src/components/admin/TenantWebsiteRenderer.tsx']
+      .map((f) => fs.readFileSync(path.join(clientRoot, f), 'utf8')).join('\n');
+    assert.ok(!/BundleFrame|bindTemplate|ngo-templates\/|mapping\.json/.test(live), 'nothing renders through the retired engine');
+  });
+
+  test('demo content is fictional and selects its own template', () => {
+    for (const t of NGO_TEMPLATES) {
+      const demo = t.getDemoData();
+      assertFictionalDemo(t.id, demo.ngoData);
+      assert.equal(demo.requirements.selectedTemplate?.templateId, t.id, `${t.id}: demo selects itself`);
     }
   });
 
@@ -87,100 +160,51 @@ describe('NGO template library: registry and catalog', () => {
     for (const a of NGO_ARCHETYPE_IDS) for (const id of NGO_TEMPLATE_IDS_BY_ARCHETYPE[a]) {
       assert.equal(validateNgoFields({ ngoArchetype: a, selectedTemplate: { templateId: id } } as never, 'ngo_social'), null, id);
     }
-    assert.ok(validateNgoFields({ ngoArchetype: 'grassroots_ngo', selectedTemplate: { templateId: 'no-such-template' } } as never, 'ngo_social'));
-    assert.ok(validateNgoFields({ ngoArchetype: 'cause_charity', selectedTemplate: { templateId: 'grassroots-folder-tabs' } } as never, 'ngo_social'), 'wrong archetype');
-    assert.ok(validateNgoFields({ selectedTemplate: { templateId: 'grassroots-folder-tabs' } } as never, 'ngo_social', 'cause_charity'), 'wrong stored archetype');
-    assert.equal(validateNgoFields({ ngoArchetype: 'grassroots_ngo', selectedTemplate: { templateId: 'ngo_impact' } } as never, 'ngo_social'), null, 'legacy id still accepted');
+    const first = NGO_TEMPLATES[0];
+    const other = NGO_ARCHETYPE_IDS.find((a) => a !== first.archetype)!;
+    assert.ok(validateNgoFields({ ngoArchetype: first.archetype, selectedTemplate: { templateId: 'no-such-template' } } as never, 'ngo_social'));
+    assert.ok(validateNgoFields({ ngoArchetype: other, selectedTemplate: { templateId: first.id } } as never, 'ngo_social'), 'wrong archetype');
+    assert.ok(validateNgoFields({ selectedTemplate: { templateId: first.id } } as never, 'ngo', other), 'wrong stored archetype');
+    assert.ok(validateNgoFields({ ngoArchetype: 'space_agency' } as never, 'ngo_social'), 'unknown archetype');
     assert.equal(validateNgoFields({ selectedTemplate: { templateId: 'some-sports-template' } } as never, 'sports_club'), null, 'other engines are not judged here');
     assert.equal(isNgoReqs({ category: 'ngo_social' }), true);
-    assert.equal(isNgoReqs({ category: 'sports_club' }), false);
+    assert.equal(isNgoReqs({ organizationType: 'ngo' }), true);
+    assert.equal(isNgoReqs({ category: 'event' }), false);
   });
-});
-
-describe('NGO template library: bundles are safe and self-contained', () => {
-  for (const t of NGO_TEMPLATES) {
-    const html = () => fs.readFileSync(bundle(t.id, 'index.html'), 'utf8');
-
-    test(`${t.id}: no analytics, trackers, ad or CDN scripts and no external script files`, () => {
-      const h = html();
-      assert.ok(!/<script[^>]+\ssrc=/i.test(h), 'external script');
-      assert.ok(!/google-analytics|googletagmanager|gtag\(|fbq\(|hotjar|segment\.com|doubleclick|adsbygoogle|mixpanel/i.test(h), 'tracker');
-      assert.ok(!/<link[^>]+rel=["']stylesheet["'][^>]+href=["'](?!https:\/\/fonts\.googleapis\.com)/i.test(h) || /<link[^>]+href=["']https:\/\/fonts\.googleapis\.com/i.test(h));
-    });
-
-    test(`${t.id}: the page needs no files beside it (one self-contained document)`, () => {
-      const doc = parse(html());
-      doc.querySelectorAll('link[rel="stylesheet"]').forEach((l) => assert.match(l.getAttribute('href') || '', /^https:\/\/fonts\.googleapis\.com\//, 'only Google Fonts may be linked'));
-      doc.querySelectorAll('img[src], source[src]').forEach((i) => assert.ok(/^(https:|data:)/.test(i.getAttribute('src') || ''), `relative image ${i.getAttribute('src')}`));
-    });
-
-    test(`${t.id}: mapping resolves against the page (every rule selector is valid and finds something unless it is optional)`, () => {
-      const m = JSON.parse(fs.readFileSync(bundle(t.id, 'mapping.json'), 'utf8')) as { rules: Array<{ sel: string }> };
-      const doc = parse(html());
-      let dead = 0;
-      for (const r of m.rules) { let n = 0; try { n = doc.querySelectorAll(r.sel).length; } catch { assert.fail(`invalid selector ${r.sel}`); } if (!n) dead++; }
-      assert.ok(dead <= Math.ceil(m.rules.length * 0.1), `${t.id}: ${dead} of ${m.rules.length} rules match nothing in the page`);
-    });
-
-    for (const [label, getData] of [['rich', getNgoDemoData], ['minimal', getMinimalNgoData]] as const) {
-      test(`${t.id}: live mode with ${label} data keeps no upstream sample content and no forms, payment words or external hosts`, () => {
-        const mapping = JSON.parse(fs.readFileSync(bundle(t.id, 'mapping.json'), 'utf8'));
-        const view = normalizeNgo({ ngoData: getData(t.archetype), requirements: {}, isDemo: true }, 'http://localhost');
-        const out = bindTemplate(html(), mapping, view, parse);
-        const text = visibleText(out, parse);
-        for (const token of t.source.sampleTokens) assert.ok(!text.includes(token), `${t.id} (${label}) still shows upstream sample word "${token}"`);
-        assert.ok(!/<form[\s>]/i.test(out), 'form survived');
-        assert.ok(!PAYMENT.test(text), `payment wording in ${label} output: ${(text.match(PAYMENT) || [])[0]}`);
-        assert.ok(!/images\.unsplash\.com/.test(out), 'upstream stock photo still referenced in live output');
-        assert.ok(!/<script[^>]+\ssrc=/i.test(out));
-        assert.ok(!/lorem ipsum/i.test(text));
-        assert.ok(text.includes(view.name), `${t.id} (${label}) must show the organisation's name`);
-        assert.ok(text.includes(view.email), `${t.id} (${label}) must show the contact email`);
-      });
-    }
-
-    test(`${t.id}: the page shows the client's name and escapes markup typed into any field`, () => {
-      const mapping = JSON.parse(fs.readFileSync(bundle(t.id, 'mapping.json'), 'utf8'));
-      const data = getNgoDemoData(t.archetype);
-      data.profile.name = 'Alpha <img src=x onerror=alert(1)> Trust';
-      data.profile.tagline = '"><script>alert(2)</script>';
-      data.profile.contactEmail = 'x@example.org';
-      const view = normalizeNgo({ ngoData: data, requirements: {}, isDemo: true }, 'http://localhost');
-      const out = bindTemplate(html(), mapping, view, parse);
-      const doc = parse(out);
-      assert.equal(doc.querySelectorAll('img[onerror]').length, 0, 'injected element');
-      assert.ok(![...doc.querySelectorAll('script')].some((s) => /alert\(2\)/.test(s.textContent || '')), 'injected script');
-      assert.ok(visibleText(out, parse).includes('Alpha'), 'name is shown');
-    });
-  }
 });
 
 describe('NGO engine: source rules and safety', () => {
   const read = (p: string) => fs.readFileSync(path.join(clientRoot, p), 'utf8');
   const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '');
 
-  test('engine never assigns HTML strings and the frame is sandboxed without same-origin access', () => {
-    const engine = read('src/templates/ngo/engine/mapping.ts') + read('src/templates/ngo/engine/render.ts');
-    assert.ok(!/\.innerHTML\s*=|insertAdjacentHTML|document\.write/.test(engine), 'engine must use text/attribute APIs only');
-    const src = read('src/templates/ngo/NgoBundleFrame.tsx');
-    assert.match(src, /sandbox=/);
-    assert.ok(!/allow-same-origin/.test(stripComments(src)), 'the frame must not grant same-origin access');
-    assert.match(read('src/templates/ngo/NgoLiveFrame.tsx'), /NgoBundleFrame/, 'live frame renders through the sandboxed frame');
+  test('unsafe URLs typed by a client never reach the view the designs render from', () => {
+    for (const a of NGO_ARCHETYPE_IDS) {
+      const data: any = getNgoDemoData(a);
+      data.profile = { ...data.profile, socialLinks: { instagram: 'javascript:alert(3)', facebook: 'data:text/html,<b>x</b>' }, websiteUrl: 'javascript:alert(1)' };
+      (data.programs || []).forEach((p: any) => { p.imageUrl = 'javascript:alert(2)'; });
+      const view = JSON.stringify(normalizeNgo({ ngoData: data, requirements: {}, isDemo: true }));
+      assert.ok(!/javascript:|data:text/i.test(view), `${a}: unsafe URL survived normalisation`);
+    }
   });
 
-  test('unsafe URLs typed by a client never reach href or src', () => {
-    const t = NGO_TEMPLATES[0];
-    const mapping = JSON.parse(fs.readFileSync(bundle(t.id, 'mapping.json'), 'utf8'));
-    const data = getNgoDemoData(t.archetype);
-    data.profile.websiteUrl = 'javascript:alert(1)';
-    data.profile.socialLinks = { facebook: 'javascript:alert(3)', instagram: 'data:text/html,<b>x</b>' } as never;
-    const out = bindTemplate(fs.readFileSync(bundle(t.id, 'index.html'), 'utf8'), mapping, normalizeNgo({ ngoData: data, requirements: {}, isDemo: true }, 'http://localhost'), parse);
-    assert.ok(!/(href|src)=["']\s*(javascript|data:text)/i.test(out));
+  test('bank, UPI and tax details never reach the view, even when stored on the project', () => {
+    const data: any = getNgoDemoData('cause_charity');
+    data.donationInfo = { bankName: 'Sample Bank', accountNumber: '000111222333', ifscCode: 'SMPL0000001', upiId: 'give@sample', panNumber: 'ABCDE1234F', taxExemptionInfo: '80G-SAMPLE' };
+    const view = JSON.stringify(normalizeNgo({ ngoData: data, requirements: {} }));
+    assert.ok(!/000111222333|SMPL0000001|give@sample|ABCDE1234F|80G-SAMPLE|Sample Bank/.test(view), 'payment details leaked into the view');
   });
 
-  test('catalog and engine files carry no payment machinery', () => {
-    for (const f of ['src/templates/ngo/engine/mapping.ts', 'src/templates/ngo/registry.ts', 'src/components/admin/ngo-intake/model.ts', 'src/components/admin/ngo-intake/steps.tsx']) {
-      assert.ok(!/razorpay|stripe|paypal|checkout|\bupi\b|ifsc|panNumber/i.test(stripComments(read(f))), `${f} mentions payment machinery`);
+  test('a minimal organisation keeps every group empty: nothing is invented to fill a design', () => {
+    for (const a of NGO_ARCHETYPE_IDS) {
+      const v = normalizeNgo({ ngoData: getMinimalNgoData(a), requirements: {} });
+      const on = NGO_GROUPS.filter((g) => (v.has as Record<string, boolean>)[g]);
+      assert.deepEqual(on, [], `${a}: groups switched on with no data: ${on.join(', ')}`);
+    }
+  });
+
+  test('catalog, kit and intake files carry no payment machinery', () => {
+    for (const f of ['src/templates/ngo/registry.ts', 'src/templates/ngo/kit/data.ts', 'src/templates/ngo/kit/design.tsx', 'src/templates/ngo/kit/integration.ts', 'src/components/admin/ngo-intake/model.ts']) {
+      assert.ok(!/razorpay|paypal|@stripe|stripe\.com|Stripe\(|\bcheckout\b|panNumber/i.test(stripComments(read(f))), `${f} mentions payment machinery`);
     }
   });
 });
@@ -263,6 +287,23 @@ describe('NGO data on the server', () => {
     assert.ok(!/ABCDE1234F|Private|p@x\.org|"driveFileId"/.test(clean), clean.slice(0, 300));
     assert.ok(!/accountNumber|upiId|ifscCode|80G-1|pay\.example/.test(clean), 'bank/UPI/80G/donation link survived on a library site');
     assert.ok(!/"requirements"/.test(clean), 'requirements must never be public');
+  });
+
+  test('the organisation\'s own appeal and causes reach the public site; payment machinery never does (owner decision: show donation info)', () => {
+    const ngoData = normalizeNGODataStrict({
+      profile: { name: 'Appeal Trust' },
+      supportInfo: { headline: 'Support our flood relief', text: 'Donations fund dry rations and clean water. Write to us to help.' },
+      causes: [{ id: 'c1', title: 'Clean water', description: 'Wells and filters for flood-hit villages.' }],
+      donationModel: { headline: 'Give', donationTiers: [{ id: 't', amount: 500, label: 'Kit' }], directTransferDetails: { accountNumber: '9988', upiId: 'trust@upi' }, outboundDonationUrl: 'https://pay.example' },
+      donationInfo: { bankName: 'Sample Bank', panNumber: 'ABCDE1234F' },
+    } as never, { organizationName: 'Appeal Trust' } as never, 'grassroots_ngo');
+    const website = { ngoData, requirements: { selectedTemplate: { templateId: NGO_TEMPLATES[0].id } } } as never;
+    const clean = JSON.stringify(sanitizeWebsiteForPublic(website));
+    assert.ok(clean.includes('Support our flood relief') && clean.includes('Donations fund dry rations'), 'appeal text kept');
+    assert.ok(clean.includes('Wells and filters for flood-hit villages'), 'causes kept');
+    assert.ok(!/9988|trust@upi|pay\.example|ABCDE1234F|Sample Bank|"amount":500/.test(clean), 'no bank, UPI, PAN, payment link or tier');
+    const view = normalizeNgo({ ngoData: (JSON.parse(clean) as { ngoData: unknown }).ngoData, requirements: {}, website: {} } as never);
+    assert.equal(view.support.headline, 'Support our flood relief');
   });
 
   test('older (non-library) NGO sites keep their own published transfer details, as before', () => {

@@ -4,6 +4,13 @@ import type { SelectedTemplateMetadata } from '../../../types/admin';
 import type { NgoArchetypeId } from '../../../templates/ngo/ids';
 import { getNgoTemplateById } from '../../../templates/ngo/registry';
 import { NgoTemplateLibrary } from '../templates/NgoTemplateLibrary';
+import { CoverageSummary, type CoverageItem } from '../CoverageSummary';
+import { resolveNgoTemplateId } from '../../../templates/ngo/ids';
+import { NGO_SECTIONS } from '../../../templates/ngo/sections';
+import { normalizeNgo } from '../../../templates/ngo/kit/data';
+import { ngoBlocks } from '../../../templates/ngo/kit/integration';
+import { coverageReport } from '../../../templates/shared/integration/coverage';
+import { buildRequirements as buildReqsForCoverage } from './model';
 import GalleryAndVideoSection from '../media/GalleryAndVideoSection';
 import { AddButton, EntryCard, FieldShell, ImageInput, Section, StepHeading, TextArea, TextField, inputCls } from '../portfolio-intake/ui';
 import {
@@ -135,7 +142,7 @@ const TemplateSection: React.FC<{ ctx: StepCtx }> = ({ ctx }) => {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-sm font-bold text-dv-ink"><Layers className="h-4 w-4 text-dv-iris-700" />{ctx.form.template.templateName}</div>
           <p className="mt-0.5 text-xs text-dv-muted">{def ? `${def.designStyle} · ${ARCHETYPE_LABEL[def.archetype]}` : ARCHETYPE_LABEL[ctx.archetype]}</p>
-          {def && <p className="mt-2 text-xs text-dv-ink-2">Design by {def.source.author} · {def.source.license} licence</p>}
+          {def && <p className="mt-2 text-xs text-dv-ink-2">Original DigiVerse design · sections it has no place for are added in its style</p>}
         </div>
         <button type="button" onClick={() => setChanging((c) => !c)} className="shrink-0 rounded-xl border border-dv-line bg-white px-4 py-2 text-xs font-bold text-dv-ink hover:border-dv-iris-500">{changing ? 'Keep this template' : 'Change template'}</button>
       </div>
@@ -149,7 +156,7 @@ const TemplateSection: React.FC<{ ctx: StepCtx }> = ({ ctx }) => {
 };
 
 const LIST_NAMES: Record<ListKey, string> = {
-  programs: 'programmes', stats: 'impact figures', leadership: 'people', gallery: 'photographs', roles: 'volunteer roles', updates: 'updates', stories: 'stories', faqs: 'questions'
+  programs: 'programmes', stats: 'impact figures', leadership: 'people', gallery: 'photographs', roles: 'volunteer roles', updates: 'updates', stories: 'stories', faqs: 'questions', custom: 'custom sections'
 };
 const LIST_ORDER: ListKey[] = ['programs', 'stats', 'leadership', 'gallery', 'roles', 'updates', 'stories', 'faqs'];
 
@@ -159,6 +166,19 @@ const ReviewSection: React.FC<{ ctx: StepCtx }> = ({ ctx }) => {
   const shown = LIST_ORDER.filter((k) => clean.lists[k].length > 0);
   const hidden = LIST_ORDER.filter((k) => clean.lists[k].length === 0);
   const v = clean.v;
+  // Native vs generated sections for the selected design, from the same normaliser, adapter and section list the renderer uses.
+  const coverage = useMemo((): { native: CoverageItem[]; injected: CoverageItem[] } | null => {
+    const id = resolveNgoTemplateId(clean.template.templateId);
+    if (!id) return null;
+    try {
+      const reqs = buildReqsForCoverage(clean, ctx.archetype);
+      const blocks = ngoBlocks(normalizeNgo({ requirements: reqs, ngoData: reqs.ngoData }));
+      const own = new Map<string, string>(NGO_SECTIONS[id].map(([k, label]) => [k, label]));
+      const label = new Map(blocks.map((b) => [b.key, b.label]));
+      const r = coverageReport(blocks, [...own.keys()]);
+      return { native: r.native.map((k) => ({ key: k, label: own.get(k) || label.get(k) || k })), injected: r.injected.map((k) => ({ key: k, label: label.get(k) || k })) };
+    } catch { return null; }
+  }, [clean, ctx.archetype]);
   return (
     <div className="space-y-6">
       {problems.length > 0 ? (
@@ -190,6 +210,7 @@ const ReviewSection: React.FC<{ ctx: StepCtx }> = ({ ctx }) => {
           {hidden.length === 0 ? <p className="text-xs text-dv-muted">Everything has some content.</p> : <ul className="space-y-1 text-sm text-dv-muted">{hidden.map((k) => <li key={k}>{LIST_NAMES[k]}</li>)}</ul>}
         </Section>
       </div>
+      {coverage && <CoverageSummary templateName={clean.template.templateName || 'This design'} native={coverage.native} injected={coverage.injected} />}
       <p className="text-xs text-dv-muted">The website shows information only. It does not collect donations, donor details or payments.</p>
     </div>
   );

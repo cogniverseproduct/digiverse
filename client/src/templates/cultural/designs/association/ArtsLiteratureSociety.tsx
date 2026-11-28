@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import type { CulturalTemplateProps } from '../../types';
 import { DemoBadge, EnquiryForm, Img, MembershipBlock, Nav, PhotoWall, Reveal, SocialRow, SponsorTiers, VideoGrid, mapsUrl, scrollToId, useCulturalFonts } from '../../kit/ui';
 import { fmtDate, normalizeCultural } from '../../kit/data';
+import { useCulturalSupplements } from '../../kit/supplements';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@400;500;700&display=swap';
 const HEAD = '"DM Serif Display", Georgia, serif';
@@ -17,6 +18,7 @@ export const ArtsLiteratureSociety: React.FC<CulturalTemplateProps> = (props) =>
   const cats = useMemo(() => ['All', ...Array.from(new Set(d.activities.map((a) => a.category)))], [d.activities]);
   const shown = d.activities.filter((a) => cat === 'All' || a.category === cat);
   const items = ([d.has.activities && ['Programmes', 'al-prog'], d.has.events && ['Calendar', 'al-cal'], d.has.leadership && ['Contributors', 'al-people'], (d.has.gallery || d.has.videos) && ['Gallery', 'al-gallery'], d.has.news && ['Journal', 'al-news'], ['Contact', 'al-contact']].filter(Boolean) as [string, string][]);
+  const sup = useCulturalSupplements(d, 'arts-literature-society', { head: HEAD, body: BODY, bg: '#FBF8F1', fg: '#1B1B1F', primary: ink, accent: red, surface: '#F3EEE2', shape: { radius: '1.5rem', card: 'raised', headingWeight: 400, headingSize: 3, eyebrow: 'caps', alternate: true } });
   const label = 'text-[11px] font-bold uppercase tracking-[0.28em]';
 
   return (
@@ -24,7 +26,7 @@ export const ArtsLiteratureSociety: React.FC<CulturalTemplateProps> = (props) =>
       <DemoBadge show={d.isDemo} />
       <Nav
         brand={<button type="button" onClick={() => scrollToId('al-top')} className="flex items-center gap-2 text-xl" style={{ fontFamily: HEAD, color: ink }}><span className="inline-block h-7 w-7 rounded-full" style={{ background: red }} aria-hidden />{d.shortName}</button>}
-        items={items} cta={d.has.membership ? ['Become a member', 'al-member'] : undefined}
+        items={items} more={sup.nav} cta={d.has.membership ? ['Become a member', 'al-member'] : undefined}
         cls={{ bar: 'sticky top-0 z-40 border-b border-[#1B1B1F]/10 bg-[#FBF8F1]/90 backdrop-blur', link: 'px-3 py-2 text-sm font-medium hover:text-[#D2512B]', active: 'text-[#D2512B]', cta: 'rounded-full bg-[#D2512B] px-4 py-2 text-sm font-bold text-white', mobilePanel: 'border-t border-[#1B1B1F]/10 bg-[#FBF8F1]' }}
       />
 
@@ -108,6 +110,7 @@ export const ArtsLiteratureSociety: React.FC<CulturalTemplateProps> = (props) =>
 
       {d.has.sponsors && <section aria-label="Supporters" className="border-t border-black/10 py-12"><div className="mx-auto max-w-5xl px-5"><SponsorTiers sponsors={d.sponsors} cls={{ item: 'rounded-full bg-white px-5 py-2 text-sm font-semibold ring-1 ring-black/10' }} /></div></section>}
 
+      {sup.node}
       <section id="al-contact" className="scroll-mt-20 px-5 py-16" style={{ background: red }}>
         <div className="mx-auto grid max-w-5xl gap-10 text-white md:grid-cols-2">
           <div><h2 className="text-4xl sm:text-5xl" style={{ fontFamily: HEAD }}>Write to us</h2>

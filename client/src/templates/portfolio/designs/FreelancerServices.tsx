@@ -2,7 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, Check, Clock, MapPin, Menu, Send, Star, X } from 'lucide-react';
 import type { PortfolioTemplateProps } from '../types';
 import { normalizePortfolio } from '../kit/data';
-import { BackgroundBlock, PfReveal, SmartImg, SocialRow, scrollToId, useFonts, useMailtoForm } from '../kit/ui';
+import { PfReveal, SmartImg, SocialRow, scrollToId, useFonts, useMailtoForm } from '../kit/ui';
+import { usePortfolioSupplements } from '../kit/supplements';
+import { withSupplementNav } from '../../shared/integration/native';
+import { MoreMenu } from '../../shared/integration/MoreMenu';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
 const SANS = '"Plus Jakarta Sans", system-ui, sans-serif';
@@ -22,7 +25,9 @@ export const FreelancerServices: React.FC<PortfolioTemplateProps> = (props) => {
   const d = useMemo(() => normalizePortfolio(props, { art: 'ui', palette: 'ocean' }), [props]);
   const [menu, setMenu] = useState(false);
   const { sent, submit } = useMailtoForm(d.email, `Project enquiry for ${d.name}`);
-  const nav = [d.has.services && ['Services', 'fl-services'], d.has.projects && ['Work', 'fl-work'], ['Process', 'fl-process'], d.has.testimonials && ['Clients', 'fl-clients'], ['Contact', 'fl-contact']].filter(Boolean) as [string, string][];
+  const navBase = [d.has.services && ['Services', 'fl-services'], d.has.projects && ['Work', 'fl-work'], ['Process', 'fl-process'], d.has.testimonials && ['Clients', 'fl-clients'], ['Contact', 'fl-contact']].filter(Boolean) as [string, string][];
+  const sup = usePortfolioSupplements(d, 'freelancer-services', { head: SANS, body: SANS, bg: '#FFFFFF', fg: '#0F172A', primary: '#2563EB', accent: '#2563EB', surface: '#F8FAFC', shape: { radius: '1rem', card: 'raised', headingWeight: 800, headingSize: 2.25, headingTracking: '-0.02em', eyebrow: 'caps', alternate: true } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const go = (id: string) => { setMenu(false); scrollToId(id); };
   const companies = [...new Set(d.testimonials.map((t) => t.role?.split(' · ').pop()).filter(Boolean))] as string[];
   const topics = d.has.services ? d.services.map((s) => s.title) : ['New project', 'Something else'];
@@ -33,7 +38,7 @@ export const FreelancerServices: React.FC<PortfolioTemplateProps> = (props) => {
       <header className="pf-noprint sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
           <button type="button" onClick={() => go('fl-top')} className="flex items-center gap-2.5 font-extrabold"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#2563EB] to-[#7C3AED] text-sm text-white">{d.initials}</span><span>{d.name}</span></button>
-          <nav aria-label="Sections" className="hidden items-center gap-1 text-sm font-semibold text-slate-600 md:flex">{nav.map(([l, id]) => <button key={id} type="button" onClick={() => go(id)} className="rounded-lg px-3.5 py-2 transition hover:bg-slate-100 hover:text-slate-900">{l}</button>)}</nav>
+          <nav aria-label="Sections" className="hidden items-center gap-1 text-sm font-semibold text-slate-600 md:flex">{navBase.slice(0, -1).map(([l, id]) => <button key={id} type="button" onClick={() => go(id)} className="rounded-lg px-3.5 py-2 transition hover:bg-slate-100 hover:text-slate-900">{l}</button>)}<MoreMenu items={sup.nav} onGo={go} buttonClass="rounded-lg px-3.5 py-2 transition hover:bg-slate-100 hover:text-slate-900" panelStyle={{ background: '#FFFFFF', color: '#0F172A' }} />{navBase.slice(-1).map(([l, id]) => <button key={id} type="button" onClick={() => go(id)} className="rounded-lg px-3.5 py-2 transition hover:bg-slate-100 hover:text-slate-900">{l}</button>)}</nav>
           <div className="flex items-center gap-2"><button type="button" onClick={() => go('fl-contact')} className="rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition hover:-translate-y-0.5 hover:bg-[#1D4ED8]">{d.cta}</button><button type="button" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} onClick={() => setMenu(!menu)} className="rounded-lg p-2 md:hidden">{menu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}</button></div>
         </div>
         {menu && <nav aria-label="Mobile sections" className="pf-fade border-t border-slate-200 bg-white px-5 py-2 md:hidden">{nav.map(([l, id]) => <button key={id} type="button" onClick={() => go(id)} className="block w-full py-3 text-left font-semibold text-slate-700">{l}</button>)}</nav>}
@@ -117,7 +122,7 @@ export const FreelancerServices: React.FC<PortfolioTemplateProps> = (props) => {
       )}
 
       {/* Contact */}
-      <BackgroundBlock d={d} id="fl-background" theme={{ text: '#0F172A', muted: '#64748B', border: '#E2E8F0', accent: '#2563EB', font: SANS }} />
+      {sup.node}
 
       <section id="fl-contact" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-20">
         <div className="grid gap-10 rounded-[2rem] border border-slate-200 bg-gradient-to-br from-[#EFF6FF] to-[#F5F3FF] p-7 sm:p-12 md:grid-cols-[1fr_1.1fr]">

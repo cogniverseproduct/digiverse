@@ -27,9 +27,16 @@ export const SpReveal: React.FC<React.HTMLAttributes<HTMLElement> & { as?: keyof
     const el = ref.current;
     if (!el) return;
     if (typeof IntersectionObserver === 'undefined') { setShown(true); return; }
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting || e.boundingClientRect.top < 0)) { setShown(true); io.disconnect(); } }, { threshold: 0.08, rootMargin: '0px 0px -5% 0px' });
+    // An element at the very end of the page (a short footer) can stay inside the observer's bottom margin even when the page is
+    // scrolled to the end, so reaching the end also reveals whatever is on screen.
+    const atEnd = () => {
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4 && el.getBoundingClientRect().top < window.innerHeight) done();
+    };
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting || e.boundingClientRect.top < 0)) done(); }, { threshold: 0.08, rootMargin: '0px 0px -5% 0px' });
+    function done() { setShown(true); io.disconnect(); window.removeEventListener('scroll', atEnd); }
     io.observe(el);
-    return () => io.disconnect();
+    window.addEventListener('scroll', atEnd, { passive: true });
+    return () => { io.disconnect(); window.removeEventListener('scroll', atEnd); };
   }, []);
   const Tag = as as React.ElementType;
   return (

@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, fmtDay, fmtTime, normalizeSports, scoreText } from '../../kit/data';
 import { DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, SpReveal, StandingsTable, mapsUrl, scrollToId, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap';
 const HEAD = 'Outfit, system-ui, sans-serif';
@@ -20,7 +22,9 @@ export const MultiSportUnion: React.FC<SportsTemplateProps> = (props) => {
   const inSel = (teamId?: string) => sel === 'All' || sportOf(teamId) === sel;
   const fx = d.fixtures.filter((f) => inSel(f.teamId));
   const rs = d.results.filter((f) => inSel(f.teamId));
-  const nav = ([sports.length > 0 && ['Sports', 'ms-sports'], (d.has.fixtures || d.has.results) && ['Fixtures', 'ms-matches'], d.has.standings && ['Table', 'ms-table'], d.has.news && ['News', 'ms-news'], d.has.gallery && ['Gallery', 'ms-gallery'], ['Contact', 'ms-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([sports.length > 0 && ['Sports', 'ms-sports'], (d.has.fixtures || d.has.results) && ['Fixtures', 'ms-matches'], d.has.standings && ['Table', 'ms-table'], d.has.news && ['News', 'ms-news'], d.has.gallery && ['Gallery', 'ms-gallery'], ['Contact', 'ms-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'multi-sport-union', { head: HEAD, body: SANS, bg: '#F4F6FB', fg: '#12183A', primary: d.brand.primary || '#1E2A5E', accent: d.brand.accent || '#FF9A3C', surface: '#FFFFFF', shape: { radius: '1rem', card: 'raised', headingWeight: 800, headingSize: 2.25, eyebrow: 'caps', alternate: true } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const base = d.brand.primary || '#1E2A5E';
 
   return (
@@ -66,6 +70,7 @@ export const MultiSportUnion: React.FC<SportsTemplateProps> = (props) => {
       {d.has.gallery && <section id="ms-gallery" className="scroll-mt-16 mx-auto max-w-7xl px-5 pb-20"><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden rounded-xl"><SmartImg src={p.src} seed={p.id} kind="action" palette="royal" alt={p.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
       {d.has.sponsors && <section aria-label="Partners" className="border-y border-black/10 bg-white py-8"><ul className="mx-auto flex max-w-7xl flex-wrap justify-center gap-x-12 gap-y-3 px-5">{d.sponsors.map((s) => <li key={s.id} className="text-xl font-bold text-[#12183A]/40" style={{ fontFamily: HEAD }}>{s.name}</li>)}</ul></section>}
 
+      {sup.node}
       <section id="ms-contact" className="scroll-mt-16 mx-auto grid max-w-7xl gap-10 px-5 py-20 lg:grid-cols-2">
         <div><h2 className="text-4xl font-extrabold" style={{ fontFamily: HEAD }}>Get in touch</h2><div className="mt-5 space-y-1.5">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm shadow-sm ring-1 ring-black/5 hover:bg-[#EEF1FA]" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} topics={sports.length ? ['General enquiry', ...sports.map((s) => `Joining: ${s}`)] : undefined} buttonStyle={{ background: base }} cls={{ input: 'w-full rounded-xl border border-black/10 bg-white px-4 py-3 text-sm focus:border-[#1E2A5E] focus:outline-none', button: 'rounded-full px-8 py-3 text-sm font-semibold text-white', note: 'text-sm text-[#4B5278]' }} />

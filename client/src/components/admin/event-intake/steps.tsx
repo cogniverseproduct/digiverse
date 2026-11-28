@@ -4,6 +4,13 @@ import type { SelectedTemplateMetadata } from '../../../types/admin';
 import type { EventCategoryId } from '../../../templates/event/ids';
 import { getEventTemplateById } from '../../../templates/event/registry';
 import { EventTemplateLibrary } from '../templates/EventTemplateLibrary';
+import { CoverageSummary, type CoverageItem } from '../CoverageSummary';
+import { resolveEventTemplateId } from '../../../templates/event/ids';
+import { EVENT_SECTIONS } from '../../../templates/event/sections';
+import { normalizeEvent } from '../../../templates/event/kit/data';
+import { eventBlocks } from '../../../templates/event/kit/integration';
+import { coverageReport } from '../../../templates/shared/integration/coverage';
+import { buildRequirements as buildReqsForCoverage } from './model';
 import GalleryAndVideoSection from '../media/GalleryAndVideoSection';
 import { AddButton, EntryCard, FieldShell, ImageInput, Section, StepHeading, TextArea, TextField, inputCls } from '../portfolio-intake/ui';
 import {
@@ -136,7 +143,7 @@ const TemplateSection: React.FC<{ ctx: StepCtx }> = ({ ctx }) => {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-sm font-bold text-dv-ink"><Layers className="h-4 w-4 text-dv-iris-700" />{ctx.form.template.templateName}</div>
           <p className="mt-0.5 text-xs text-dv-muted">{def ? `${def.designStyle} · ${CATEGORY_LABEL[def.category]}` : CATEGORY_LABEL[ctx.category]}</p>
-          {def && <p className="mt-2 text-xs text-dv-ink-2">Design by {def.source.author} · {def.source.license} licence</p>}
+          {def && <p className="mt-2 text-xs text-dv-ink-2">Original DigiVerse design · sections it has no place for are added in its style</p>}
         </div>
         <button type="button" onClick={() => setChanging((c) => !c)} className="shrink-0 rounded-xl border border-dv-line bg-white px-4 py-2 text-xs font-bold text-dv-ink hover:border-dv-iris-500">{changing ? 'Keep this template' : 'Change template'}</button>
       </div>
@@ -151,7 +158,7 @@ const TemplateSection: React.FC<{ ctx: StepCtx }> = ({ ctx }) => {
 
 const LIST_NAMES: Record<ListKey, string> = {
   speakers: 'people', sessions: 'schedule items', tickets: 'passes', sponsors: 'partners', faqs: 'questions', gallery: 'photographs', exhibitors: 'exhibitors',
-  awards: 'award categories', milestones: 'story moments', itinerary: 'day-plan items', hotels: 'hotels', registry: 'registry links', highlights: 'highlights', specs: 'specification groups'
+  awards: 'award categories', milestones: 'story moments', itinerary: 'day-plan items', hotels: 'hotels', registry: 'registry links', highlights: 'highlights', specs: 'specification groups', custom: 'custom sections'
 };
 
 const ReviewSection: React.FC<{ ctx: StepCtx }> = ({ ctx }) => {
@@ -168,6 +175,19 @@ const ReviewSection: React.FC<{ ctx: StepCtx }> = ({ ctx }) => {
   const hidden = asked.filter((k) => clean.lists[k].length === 0);
   const v = clean.v;
   const when = [v.startDate, v.endDate].filter(Boolean).join(' → ');
+  // Native vs generated sections for the selected design, from the same normaliser, adapter and section list the renderer uses.
+  const coverage = useMemo((): { native: CoverageItem[]; injected: CoverageItem[] } | null => {
+    const id = resolveEventTemplateId(clean.template.templateId);
+    if (!id) return null;
+    try {
+      const reqs = buildReqsForCoverage(clean);
+      const blocks = eventBlocks(normalizeEvent({ requirements: reqs, eventData: reqs.eventData }));
+      const own = new Map<string, string>(EVENT_SECTIONS[id].map(([k, label]) => [k, label]));
+      const label = new Map(blocks.map((b) => [b.key, b.label]));
+      const r = coverageReport(blocks, [...own.keys()]);
+      return { native: r.native.map((k) => ({ key: k, label: own.get(k) || label.get(k) || k })), injected: r.injected.map((k) => ({ key: k, label: label.get(k) || k })) };
+    } catch { return null; }
+  }, [clean]);
   return (
     <div className="space-y-6">
       {problems.length > 0 ? (
@@ -199,6 +219,7 @@ const ReviewSection: React.FC<{ ctx: StepCtx }> = ({ ctx }) => {
           {hidden.length === 0 ? <p className="text-xs text-dv-muted">Everything has some content.</p> : <ul className="space-y-1 text-sm text-dv-muted">{hidden.map((k) => <li key={k}>{LIST_NAMES[k]}</li>)}</ul>}
         </Section>
       </div>
+      {coverage && <CoverageSummary templateName={clean.template.templateName || 'This design'} native={coverage.native} injected={coverage.injected} />}
       <p className="text-xs text-dv-muted">The website shows information only. It takes no payments: ticket buttons go to the booking links you provide.</p>
     </div>
   );

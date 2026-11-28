@@ -3,6 +3,8 @@ import { Check } from 'lucide-react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, normalizeSports } from '../../kit/data';
 import { DemoBadge, EnquiryForm, Lightbox, ScheduleGrid, SmartImg, SocialRow, SpReveal, mapsUrl, scrollToId, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600&display=swap';
 const SERIF = '"Cormorant Garamond", Georgia, serif';
@@ -15,7 +17,9 @@ export const PremierAcademy: React.FC<SportsTemplateProps> = (props) => {
   const navy = d.brand.primary || '#0A1A4A';
   const brass = d.brand.accent || '#B8892B';
   const [lb, setLb] = useState<number | null>(null);
-  const nav = ([d.has.about && ['Philosophy', 'pa-about'], d.has.programmes && ['Programmes', 'pa-programmes'], d.has.staff && ['Coaches', 'pa-coaches'], d.has.facilities && ['Facilities', 'pa-facilities'], d.has.batches && ['Schedule', 'pa-schedule'], d.has.admission && ['Admissions', 'pa-admissions'], ['Enquire', 'pa-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([d.has.about && ['Philosophy', 'pa-about'], d.has.programmes && ['Programmes', 'pa-programmes'], d.has.staff && ['Coaches', 'pa-coaches'], d.has.facilities && ['Facilities', 'pa-facilities'], d.has.batches && ['Schedule', 'pa-schedule'], d.has.admission && ['Admissions', 'pa-admissions'], ['Enquire', 'pa-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'premier-academy', { head: SERIF, body: SANS, bg: '#FBF8F1', fg: '#14213D', primary: navy, accent: brass, surface: '#F3EEE2', shape: { radius: '0px', card: 'ruled', rule: 'hairline', headingWeight: 600, headingSize: 3, eyebrow: 'caps', alternate: true } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const kick = 'text-[11px] font-semibold uppercase tracking-[0.3em]';
   const h2 = 'text-4xl font-semibold sm:text-5xl';
 
@@ -60,6 +64,7 @@ export const PremierAcademy: React.FC<SportsTemplateProps> = (props) => {
       {d.has.gallery && <section className="mx-auto max-w-7xl px-6 py-24"><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden"><SmartImg src={p.src} seed={p.id} kind="pitch" palette="paper" alt={p.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
       {d.has.news && <section className="mx-auto max-w-7xl px-6 pb-24"><h2 className={`${h2} mb-8 text-center`} style={{ fontFamily: SERIF }}>Academy news</h2><div className="grid gap-8 md:grid-cols-3">{d.news.slice(0, 3).map((n) => <article key={n.id}><SmartImg src={n.image} seed={n.title} kind="pitch" palette="paper" alt="" className="aspect-[4/3] w-full object-cover" /><div className={`${kick} mt-3`} style={{ color: brass }}>{fmtDate(n.date)}</div><h3 className="mt-1 text-2xl font-semibold leading-snug" style={{ fontFamily: SERIF }}>{n.title}</h3></article>)}</div></section>}
 
+      {sup.node}
       <section id="pa-contact" className="scroll-mt-16 py-24 text-[#FBF8F1]" style={{ background: navy }}><div className="mx-auto grid max-w-7xl gap-12 px-6 lg:grid-cols-2">
         <div><p className={kick} style={{ color: brass }}>Get started</p><h2 className={`${h2} mt-2`} style={{ fontFamily: SERIF }}>Book a trial or ask a question</h2><div className="mt-6 space-y-2 text-white/85">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-6" itemClass="inline-flex items-center gap-2 border border-white/30 px-4 py-2 text-xs uppercase tracking-widest hover:bg-white/10" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} topics={['Book a trial', 'Programme information', 'Fees and admissions', 'Other']} withPhone buttonStyle={{ background: brass }} cls={{ input: 'w-full border border-white/25 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/50 focus:border-white/60 focus:outline-none', button: 'px-8 py-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#0A1A4A]', note: 'text-sm text-white/80' }} />

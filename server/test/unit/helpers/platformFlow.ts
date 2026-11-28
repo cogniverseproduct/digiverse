@@ -31,6 +31,10 @@ export function prepareIsolatedEnvironment(driver: 'sqlite' | 'pglite'): Isolate
       '</head><body><div id="root"></div></body></html>'
   );
 
+  // src/app.ts runs `dotenv/config`, which would load the developer's server/.env (real Vercel token, Drive key, SMTP
+  // password) and refill every variable deleted below: tests would then publish real sites or send real mail. Point
+  // dotenv at a file that does not exist so tests only ever see the environment prepared here.
+  process.env.DOTENV_CONFIG_PATH = path.join(tempDir, 'no-developer-env-in-tests.env');
   process.env.NODE_ENV = 'test';
   process.env.DATABASE_DRIVER = driver;
   process.env.SQLITE_PATH = path.join(tempDir, 'test.db');

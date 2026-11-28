@@ -18,7 +18,7 @@ import type { Database, Dialect } from './driver.js';
 import { setDatabaseInitializer } from './driver.js';
 import { applyAuthSchemaMigrations } from './authSchemaMigration.js';
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 interface TableDefinition {
   name: string;
@@ -164,7 +164,11 @@ export const TABLES: TableDefinition[] = [
       'is_approved INTEGER NOT NULL DEFAULT 0',
       'created_by_admin_id TEXT NOT NULL',
       'changelog_notes TEXT',
-      'created_at TEXT NOT NULL'
+      'created_at TEXT NOT NULL',
+      // v6: the client requirements at this revision (so rollback restores content, not only the generated site) and how
+      // the revision was made ('generate' | 'content_edit' | 'variation' | ...).
+      'requirements_json TEXT',
+      "revision_kind TEXT DEFAULT 'generate'"
     ]
   },
   {

@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, fmtDay, fmtRange, fmtTime, normalizeSports, scoreText } from '../../kit/data';
 import { Bracket, DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, SpReveal, StandingsTable, mapsUrl, scrollToId, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600;700&display=swap';
 const HEAVY = '"Archivo Black", Impact, sans-serif';
@@ -15,7 +17,9 @@ export const CupNightFootball: React.FC<SportsTemplateProps> = (props) => {
   const t = d.tournament;
   const [lb, setLb] = useState<number | null>(null);
   const live = d.live;
-  const nav = ([d.has.standings && ['Groups', 'cn-groups'], (d.has.fixtures || d.has.results) && ['Matches', 'cn-matches'], d.has.bracket && ['Knockout', 'cn-knockout'], d.has.teams && ['Teams', 'cn-teams'], d.has.gallery && ['Gallery', 'cn-gallery'], ['Contact', 'cn-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([d.has.standings && ['Groups', 'cn-groups'], (d.has.fixtures || d.has.results) && ['Matches', 'cn-matches'], d.has.bracket && ['Knockout', 'cn-knockout'], d.has.teams && ['Teams', 'cn-teams'], d.has.gallery && ['Gallery', 'cn-gallery'], ['Contact', 'cn-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'cup-night-football', { head: HEAVY, body: SANS, bg: '#062414', fg: '#EFFFF4', primary: mint, accent: mint, surface: '#0A3320', onPrimary: '#062414', shape: { radius: '0px', card: 'filled', headingCase: 'uppercase', headingWeight: 400, headingSize: 2.75, eyebrow: 'caps', alternate: true, rule: 'thick' } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const h2 = 'text-4xl uppercase leading-none sm:text-6xl';
 
   return (
@@ -64,6 +68,7 @@ export const CupNightFootball: React.FC<SportsTemplateProps> = (props) => {
       {d.has.gallery && <section id="cn-gallery" className="scroll-mt-16 mx-auto max-w-7xl px-5 pb-16"><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden"><SmartImg src={p.src} seed={p.id} kind="pitch" palette="turf" alt={p.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
       {d.has.sponsors && <div className="sp-marquee-wrap overflow-hidden border-y-4 border-white/10 py-5" aria-label="Sponsors"><div className="sp-marquee" style={{ ['--sp-speed' as string]: '28s' }}>{[0, 1].map((k) => <div key={k} className="flex" {...(k ? { 'data-dup': true, 'aria-hidden': true } : {})}>{d.sponsors.map((s) => <span key={`${k}${s.id}`} className="mx-10 whitespace-nowrap text-2xl uppercase text-white/35" style={{ fontFamily: HEAVY }}>{s.name}</span>)}</div>)}</div></div>}
 
+      {sup.node}
       <section id="cn-contact" className="scroll-mt-16 mx-auto grid max-w-7xl gap-10 px-5 py-20 lg:grid-cols-2">
         <div><h2 className={h2} style={{ fontFamily: HEAVY }}>Enter a <span style={{ color: mint }}>team</span></h2>{t.registrationInfo && <p className="mt-4 text-lg text-white/80">{t.registrationInfo}</p>}<div className="mt-5 space-y-1.5">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 border-2 border-white/25 px-4 py-2 text-xs font-bold uppercase tracking-widest hover:bg-white/10" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} topics={['Register a team', 'Fixtures question', 'Sponsorship', 'Other']} buttonStyle={{ background: mint }} cls={{ input: 'w-full border-2 border-white/20 bg-black/30 px-4 py-3 text-sm placeholder:text-white/40 focus:border-white/60 focus:outline-none', button: 'px-8 py-3 text-sm font-extrabold uppercase tracking-widest text-[#062414]', note: 'text-sm text-white/75' }} />

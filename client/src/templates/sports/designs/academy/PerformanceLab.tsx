@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, normalizeSports } from '../../kit/data';
 import { DemoBadge, EnquiryForm, Lightbox, ScheduleGrid, SmartImg, SocialRow, SpReveal, mapsUrl, scrollToId, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap';
 const HEAD = '"Chakra Petch", system-ui, sans-serif';
@@ -15,7 +17,9 @@ export const PerformanceLab: React.FC<SportsTemplateProps> = (props) => {
   const [lb, setLb] = useState<number | null>(null);
   const tile = 'border border-white/10 bg-white/[0.04]';
   const lab = 'text-[11px] font-semibold uppercase tracking-[0.3em] text-white/50';
-  const nav = ([d.has.programmes && ['Programmes', 'pl-programmes'], d.has.batches && ['Schedule', 'pl-schedule'], d.has.staff && ['Coaches', 'pl-coaches'], d.has.facilities && ['Facilities', 'pl-facilities'], d.has.admission && ['Apply', 'pl-apply'], ['Contact', 'pl-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([d.has.programmes && ['Programmes', 'pl-programmes'], d.has.batches && ['Schedule', 'pl-schedule'], d.has.staff && ['Coaches', 'pl-coaches'], d.has.facilities && ['Facilities', 'pl-facilities'], d.has.admission && ['Apply', 'pl-apply'], ['Contact', 'pl-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'performance-lab', { head: HEAD, body: SANS, bg: '#050A18', fg: '#E8EEFF', primary: blue, accent: blue, surface: '#0B1226', shape: { radius: '0.5rem', card: 'outline', headingCase: 'uppercase', headingWeight: 700, headingSize: 2.5, eyebrow: 'mono', alternate: true } });
+  const nav = withSupplementNav(navBase, sup.nav);
 
   return (
     <div id="pl-top" className="sp-root min-h-screen bg-[#050A18] text-[#E8EEFF]" style={{ fontFamily: SANS }}>
@@ -51,6 +55,7 @@ export const PerformanceLab: React.FC<SportsTemplateProps> = (props) => {
       {d.has.gallery && <section className="mx-auto max-w-7xl px-5 pb-20"><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden"><SmartImg src={p.src} seed={p.id} kind="track" palette="night" alt={p.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-110" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
       {d.has.news && <section className="mx-auto max-w-7xl px-5 pb-20"><h2 className="text-3xl font-bold uppercase" style={{ fontFamily: HEAD }}>Lab notes</h2><div className="mt-6 grid gap-5 md:grid-cols-3">{d.news.slice(0, 3).map((n) => <article key={n.id} className={`${tile} overflow-hidden`}><SmartImg src={n.image} seed={n.title} kind="track" palette="night" alt="" className="aspect-video w-full object-cover" /><div className="p-5"><div className={lab}>{fmtDate(n.date)}</div><h3 className="mt-1 text-lg font-bold leading-snug">{n.title}</h3></div></article>)}</div></section>}
 
+      {sup.node}
       <section id="pl-contact" className="scroll-mt-16 border-t border-white/10 py-20"><div className="mx-auto grid max-w-7xl gap-10 px-5 lg:grid-cols-2">
         <div><h2 className="text-4xl font-bold uppercase sm:text-5xl" style={{ fontFamily: HEAD }}>Start here</h2><div className="mt-6 space-y-1.5 text-white/80">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 border border-white/20 px-4 py-2 text-xs uppercase tracking-widest hover:bg-white/10" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} topics={['Book an assessment', 'Programme question', 'Fees', 'Other']} withPhone buttonStyle={{ background: blue }} cls={{ input: 'w-full border border-white/20 bg-white/5 px-4 py-3 text-sm placeholder:text-white/40 focus:border-white/50 focus:outline-none', button: 'px-8 py-3 text-sm font-bold uppercase tracking-[0.2em] text-white', note: 'text-sm text-white/70' }} />

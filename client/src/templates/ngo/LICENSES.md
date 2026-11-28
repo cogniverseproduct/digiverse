@@ -1,20 +1,41 @@
-# Third-party licences in the Social & NGO library
+# Licences: Social & NGO template library
 
-Each template's upstream licence text is copied unchanged beside its bundle, in `client/public/ngo-templates/<template-id>/LICENSE`, together with the upstream's own `CREDITS.md`. They are shipped with the site files so the licence travels with the code.
+Scope: everything under `client/src/templates/ngo/`, the shared engine it uses in `client/src/templates/shared/`, and
+`client/public/images/ngo-templates/`.
 
-| Template id | Upstream | Licence | Copyright holder |
-| --- | --- | --- | --- |
-| `grassroots-folder-tabs` | 8bsite/nonprofit-website-template @ eb0188a | MIT | 8B (https://8b.com), 2026 |
-| `cause-open-rivers` | pinylabs/open-rivers @ 85ccddd | MIT | pinylabs, 2026 |
-| `grassroots-kilnfield` | 8bsite/football-club-website-template @ 8d8c79c (`index.html`, native build) | MIT | 8B (https://8b.com), 2026 |
+## Summary
 
-## What the licence does and does not cover
+| Material | Licence / ownership | Notes |
+| --- | --- | --- |
+| The 24 template designs (`designs/`), the kit (`kit/`), `sections.ts`, the registry and the demo content | Original work for DigiVerse. Same terms as the rest of this repository. | No third-party code, markup, CSS or copy. See NGO_TEMPLATE_SOURCES.md. |
+| Shared page and Dynamic Content Integration Engine (`../shared/`) | Original work for DigiVerse. | Shared with the Event library. |
+| Procedural artwork (SVG generated in code from the organisation's name) | Original work for DigiVerse. | No image files, no stock photographs. |
+| Card screenshots (`client/public/images/ngo-templates/*.jpg`) | Original work for DigiVerse. | Captured from the real preview route, showing fictional sample content. |
+| Web fonts | SIL Open Font License 1.1, served by Google Fonts. See below. | Loaded by the visitor's browser at run time, not bundled. |
+| `react`, `react-dom`, `tailwindcss`, `lucide-react` | MIT / ISC (existing project dependencies). | |
 
-- **Code, markup, styles**: MIT. Free to use, modify and sell, including for clients, provided the licence text stays with the copy (it does).
-- **Fonts**: Host Grotesk and Playwrite (Folder Tabs), Epilogue and Literata (Open Rivers), the families named in Kilnfield's page: SIL Open Font License 1.1, loaded from Google Fonts as upstream does (for the 8B templates this is the authors' statement in their upstream CREDITS.md).
-- **Marks**: the "Piny Studio" mark in Open Rivers is not MIT-covered and is not shipped.
-- **Photographs**: the 8B templates and Open Rivers load Unsplash photographs under the Unsplash License and state they are **not** covered by the MIT licence. DigiVerse does not ship or load them on client sites. They appear only in the library's clearly labelled "Original sample" preview, which hotlinks them from Unsplash.
+No attribution notice is required on a generated client website for any of the above.
 
-## Rule for adding a template
+## Fonts
 
-Read the actual `LICENSE` file in a clone before integrating. Accept MIT, Apache-2.0, BSD, ISC, CC0. Reject anything needing visible credit, a reciprocal licence, or whose assets are unlicensed. Record the commit and date in `registry.ts` and `NGO_TEMPLATE_SOURCES.md`. A unit test (`server/test/unit/ngoTemplateLibrary.test.ts`) fails if a template lacks a LICENSE copy that matches its declared licence and copyright line.
+Families used across the 24 templates (42): Barlow, Barlow Condensed, Bebas Neue, Bitter, Comfortaa, Commissioner,
+Epilogue, Familjen Grotesk, Figtree, Fraunces, Fredoka, Gelasio, IBM Plex Sans, Inter, Josefin Sans, Kalam, Kanit, Karla,
+Lato, Libre Bodoni, Literata, Lora, Mukta, Mulish, Nunito, Nunito Sans, Old Standard TT, Patrick Hand, Public Sans,
+Quattrocento, Quattrocento Sans, Saira, Saira Condensed, Sarabun, Sniglet, Sorts Mill Goudy, Source Sans 3,
+Source Serif 4, Spectral, Vollkorn, Work Sans, Zilla Slab.
+
+**Verified 2026-11-27** against the public `google/fonts` repository: every family's folder is under `ofl/` (SIL Open Font
+License 1.1), none under `apache/` or `ufl/`. The OFL allows use on websites, including commercial client sites; it forbids
+selling the font files alone and reusing a Reserved Font Name for a modified font, neither of which applies. Attribution
+is not required on a client site. Not covered: the full `OFL.txt` of each family was not read, only its repository folder.
+
+## Information only
+
+Library sites carry no payment machinery and publish no bank, UPI, PAN or tax-exemption details
+(`server/src/services/publicSiteSanitizer.ts`; tested in `ngoTemplateLibrary.test.ts` and `ngoEngine.e2e.test.ts`).
+
+## Retired third-party bundles
+
+The first Social & NGO library shipped three MIT-licensed HTML bundles (8B and pinylabs, 2026) with their own `LICENSE` and
+`CREDITS.md` files. They were removed on 2026-11-27 together with their card images; nothing from them is used by the current
+designs, so no notice is owed. The record of what they were is in NGO_TEMPLATE_SOURCES.md.

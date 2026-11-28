@@ -4,6 +4,7 @@ import type {
   SportsNewsArticle, SportsTournamentStage, SportsAcademyProgramme, SportsTrainingBatch, MatchStatus, CompetitionType, TournamentFormat
 } from '../../../types/sports';
 import type { SportsCategory } from '../../../templates/sports/types';
+import { CUSTOM_SECTION_FIELDS, CUSTOM_SECTION_TITLE, CUSTOM_SECTION_HINT, customItemLabel, entriesToCustomSections } from '../wizard/customSectionsIntake';
 
 /* ------------------------------------------------------------------ form shape */
 
@@ -12,7 +13,7 @@ export interface Entry { id: string; [key: string]: string | string[] | Entry[] 
 
 export type ListKey =
   | 'staff' | 'teams' | 'players' | 'competitions' | 'fixtures' | 'standings' | 'sponsors' | 'news' | 'gallery'
-  | 'venues' | 'stages' | 'programmes' | 'batches' | 'facilities' | 'achievements' | 'testimonials';
+  | 'venues' | 'stages' | 'programmes' | 'batches' | 'facilities' | 'achievements' | 'testimonials' | 'custom';
 
 export interface IntakeForm {
   v: Record<string, string>;
@@ -34,7 +35,7 @@ export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 let uid = 0;
 export const newId = (prefix: string) => `${prefix}_${Date.now().toString(36)}${(uid++).toString(36)}`;
 
-const LIST_KEYS: ListKey[] = ['staff', 'teams', 'players', 'competitions', 'fixtures', 'standings', 'sponsors', 'news', 'gallery', 'venues', 'stages', 'programmes', 'batches', 'facilities', 'achievements', 'testimonials'];
+const LIST_KEYS: ListKey[] = ['staff', 'teams', 'players', 'competitions', 'fixtures', 'standings', 'sponsors', 'news', 'gallery', 'venues', 'stages', 'programmes', 'batches', 'facilities', 'achievements', 'testimonials', 'custom'];
 
 /** Every field starts empty. Only the chosen template is pre-set; nothing is invented for the client. */
 export function emptyForm(template: SelectedTemplateMetadata): IntakeForm {
@@ -156,7 +157,7 @@ const contactStep: StepSpec = {
     { key: 'facebook', label: 'Facebook page', kind: 'url' }, { key: 'instagram', label: 'Instagram', kind: 'url' }, { key: 'twitter', label: 'X (Twitter)', kind: 'url' }, { key: 'youtube', label: 'YouTube channel', kind: 'url' }
   ] }]
 };
-const reviewStep: StepSpec = { id: 'review', title: 'Review & generate', subtitle: 'Check what will appear on the website, then create it.', sections: [{ kind: 'review' }] };
+const reviewStep: StepSpec = { id: 'review', title: 'Review & generate', subtitle: 'Check what will appear on the website, then create it.', sections: [{ kind: 'list', list: 'custom', title: CUSTOM_SECTION_TITLE, hint: CUSTOM_SECTION_HINT, addLabel: 'Add a section', itemLabel: customItemLabel, fields: CUSTOM_SECTION_FIELDS, blank: () => ({ id: newId('custom'), title: '', body: '', images: '', links: '' }) }, { kind: 'review' }] };
 
 const teamsList = (title: string, hint: string, tournament: boolean): SectionSpec => ({
   kind: 'list', list: 'teams', title, hint, addLabel: tournament ? 'Add a team' : 'Add a team', itemLabel: (e, i) => label(e, 'name', 'Team', i), needs: ['name'],
@@ -419,7 +420,7 @@ const lines = (v: unknown) => str(v).split('\n').map((l) => l.trim()).filter(Boo
 const csv = (v: unknown) => str(v).split(',').map((l) => l.trim()).filter(Boolean);
 const opt = (s: string) => (s ? s : undefined);
 
-export function buildRequirements(input: IntakeForm, category: SportsCategory): ClientRequirements {
+function buildBaseRequirements(input: IntakeForm, category: SportsCategory): ClientRequirements {
   const f = pruneBlank(input);
   const v = f.v;
   const L = f.lists;
@@ -570,3 +571,10 @@ export function mergeDraft(base: IntakeForm, saved: IntakeForm): IntakeForm {
 
 /** Does the form hold anything the Admin typed? Used to decide whether a draft is worth keeping. */
 export const hasContent = (f: IntakeForm) => Object.entries(f.v).some(([k, x]) => k !== 'primaryColor' && k !== 'accentColor' && Boolean(x)) || LIST_KEYS.some((k) => f.lists[k].length > 0);
+
+/** Requirements from the intake, plus any custom sections ("Anything else to show?") the client added. */
+export function buildRequirements(input: IntakeForm, category: SportsCategory): ClientRequirements {
+  const r = buildBaseRequirements(input, category);
+  const custom = entriesToCustomSections(input.lists.custom);
+  return custom.length ? { ...r, customSections: custom } : r;
+}

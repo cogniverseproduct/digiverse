@@ -3,6 +3,8 @@ import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, fmtDay, fmtTime, normalizeSports, scoreText } from '../../kit/data';
 import { DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, SpReveal, StandingsTable, mapsUrl, scrollToId, useCountdown, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600&display=swap';
 const DISPLAY = '"Bebas Neue", Impact, sans-serif';
@@ -18,7 +20,9 @@ export const FloodlightNight: React.FC<SportsTemplateProps> = (props) => {
   const cd = useCountdown(d.next?.date || null);
   const p = d.players[spot % Math.max(d.players.length, 1)];
   const glass = 'rounded-2xl border border-white/10 bg-white/[0.06] backdrop-blur-md';
-  const nav = ([(d.has.fixtures || d.has.results) && ['Matchday', 'fn-centre'], d.has.results && ['Results', 'fn-results'], d.has.players && ['Players', 'fn-players'], d.has.news && ['News', 'fn-news'], d.has.gallery && ['Gallery', 'fn-gallery'], ['Contact', 'fn-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([(d.has.fixtures || d.has.results) && ['Matchday', 'fn-centre'], d.has.results && ['Results', 'fn-results'], d.has.players && ['Players', 'fn-players'], d.has.news && ['News', 'fn-news'], d.has.gallery && ['Gallery', 'fn-gallery'], ['Contact', 'fn-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'floodlight-night', { head: DISPLAY, body: SANS, bg: '#050A18', fg: '#E8EEFF', primary: blue, accent: blue, surface: '#0B1430', shape: { radius: '12px', card: 'outline', headingCase: 'uppercase', headingWeight: 400, headingTracking: '0.02em', headingSize: 3.25, eyebrow: 'caps', alternate: true } });
+  const nav = withSupplementNav(navBase, sup.nav);
 
   return (
     <div id="fn-top" className="sp-root min-h-screen bg-[#050A18] text-[#E8EEFF]" style={{ fontFamily: SANS }}>
@@ -73,6 +77,7 @@ export const FloodlightNight: React.FC<SportsTemplateProps> = (props) => {
       {d.has.gallery && <section id="fn-gallery" className="scroll-mt-20 mx-auto max-w-6xl px-5 pb-20"><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((ph, i) => <li key={ph.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden rounded-xl"><SmartImg src={ph.src} seed={ph.id} kind="stadium" palette="night" alt={ph.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-110" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
       {d.has.sponsors && <div className="sp-marquee-wrap overflow-hidden border-y border-white/10 py-6" aria-label="Partners"><div className="sp-marquee" style={{ ['--sp-speed' as string]: '34s' }}>{[0, 1].map((k) => <div key={k} className="flex" {...(k ? { 'data-dup': true, 'aria-hidden': true } : {})}>{d.sponsors.map((s) => <span key={`${k}${s.id}`} className="mx-10 whitespace-nowrap text-3xl uppercase text-white/35" style={{ fontFamily: DISPLAY }}>{s.name}</span>)}</div>)}</div></div>}
 
+      {sup.node}
       <section id="fn-contact" className="scroll-mt-20 mx-auto grid max-w-6xl gap-10 px-5 py-24 lg:grid-cols-2">
         <div><h2 className="text-6xl uppercase" style={{ fontFamily: DISPLAY }}>Contact</h2><div className="mt-5 space-y-1.5 text-white/80">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-6" itemClass="inline-flex items-center gap-2 rounded-full border border-white/20 px-4 py-2 text-xs hover:bg-white/10" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} buttonStyle={{ background: blue }} cls={{ input: 'w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm placeholder:text-white/40 focus:border-white/40 focus:outline-none', button: 'rounded-full px-7 py-3 text-sm font-semibold text-white', note: 'text-sm text-white/70' }} />

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { isNgoTemplateIdLite } from '../../templates/ngo/ids';
+import { isEventTemplateIdLite } from '../../templates/event/ids';
 import { api } from '../../lib/api';
 import { TenantWebsiteRenderer } from '../admin/TenantWebsiteRenderer';
 import { isSportsTemplateIdLite } from '../../templates/sports/ids';
@@ -129,9 +130,11 @@ export const ClientPreviewPortal: React.FC<ClientPreviewPortalProps> = ({ token,
   const isSportsLibrary = Boolean(website?.sportsData) && isSportsTemplateIdLite(website?.selectedTemplate?.templateId || requirements?.selectedTemplate?.templateId);
   // Cultural projects always render through a library design (a retired or missing id resolves to a current one), in the same kind of frame.
   const isCulturalLibrary = Boolean(website?.culturalData || requirements?.culturalData) && (requirements?.category === 'cultural' || requirements?.category === 'puja_committee');
-  // Social & NGO library templates render in a sandboxed frame at the chosen device width.
-  const isNgoLibrary = isNgoTemplateIdLite(website?.selectedTemplate?.templateId || requirements?.selectedTemplate?.templateId);
-  const isLibraryFrame = isSportsLibrary || isCulturalLibrary || isNgoLibrary;
+  // Social & NGO and Event library templates (current or retired ids) render in the same kind of frame at the chosen device width.
+  const libraryTemplateId = website?.selectedTemplate?.templateId || requirements?.selectedTemplate?.templateId;
+  const isNgoLibrary = isNgoTemplateIdLite(libraryTemplateId);
+  const isEventLibrary = isEventTemplateIdLite(libraryTemplateId);
+  const isLibraryFrame = isSportsLibrary || isCulturalLibrary || isNgoLibrary || isEventLibrary;
 
   return (
     <div className="dv-app min-h-screen bg-dv-canvas text-dv-ink flex flex-col">

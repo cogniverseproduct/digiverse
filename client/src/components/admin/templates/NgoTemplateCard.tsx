@@ -39,7 +39,7 @@ export const NgoTemplateCard: React.FC<NgoTemplateCardProps> = ({ template: t, i
           {t.highlights.length > 3 && <li className="rounded-full px-1.5 py-1 text-[11px] font-medium text-dv-muted">+{t.highlights.length - 3} more</li>}
         </ul>
         <p className="mt-4 text-[11px] leading-5 text-dv-muted" data-testid="template-source">
-          Design by {t.source.author} · <span className="font-semibold">{t.source.license}</span> licence
+          <span className="font-semibold">Original DigiVerse design</span> · v{t.version}
         </p>
         <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
           <button type="button" onClick={() => onPreview(t)} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-dv-line bg-white py-2.5 text-xs font-bold text-dv-ink transition hover:border-dv-iris-500/50"><Eye className="h-3.5 w-3.5" />Preview</button>

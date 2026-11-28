@@ -3,6 +3,8 @@ import { CalendarDays, Globe2, MapPin } from 'lucide-react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, fmtRange, fmtTime, groupByDay, normalizeSports, scoreText } from '../../kit/data';
 import { Bracket, DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, SpReveal, StandingsTable, mapsUrl, scrollToId, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap';
 const HEAD = 'Sora, system-ui, sans-serif';
@@ -19,7 +21,9 @@ export const GlobalGames: React.FC<SportsTemplateProps> = (props) => {
   const [dayKey, setDayKey] = useState(() => (days.find((x) => x.items.some((i) => !i.completed)) || days[0])?.key || '');
   const day = days.find((x) => x.key === dayKey) || days[0];
   const grad = 'linear-gradient(135deg,#2B1055 0%,#7A2E8E 55%,#FF9A3C 130%)';
-  const nav = ([days.length > 0 && ['Schedule', 'gg-schedule'], d.has.standings && ['Standings', 'gg-standings'], d.has.bracket && ['Medal rounds', 'gg-medal'], d.has.teams && ['Teams', 'gg-teams'], d.has.venues && ['Venues', 'gg-venues'], d.has.news && ['News', 'gg-news'], ['Contact', 'gg-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([days.length > 0 && ['Schedule', 'gg-schedule'], d.has.standings && ['Standings', 'gg-standings'], d.has.bracket && ['Medal rounds', 'gg-medal'], d.has.teams && ['Teams', 'gg-teams'], d.has.venues && ['Venues', 'gg-venues'], d.has.news && ['News', 'gg-news'], ['Contact', 'gg-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'global-games', { head: HEAD, body: SANS, bg: '#140A2B', fg: '#FFF4E8', primary: orange, accent: orange, surface: '#1E1040', onPrimary: '#140A2B', shape: { radius: '1rem', card: 'outline', headingWeight: 800, headingSize: 2.5, eyebrow: 'caps', alternate: true } });
+  const nav = withSupplementNav(navBase, sup.nav);
 
   return (
     <div id="gg-top" className="sp-root min-h-screen bg-[#140A2B] text-[#FFF4E8]" style={{ fontFamily: SANS }}>
@@ -64,6 +68,7 @@ export const GlobalGames: React.FC<SportsTemplateProps> = (props) => {
       {d.has.gallery && <section className="mx-auto max-w-7xl px-5 pb-20"><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden rounded-2xl"><SmartImg src={p.src} seed={p.id} kind="track" palette="sunrise" alt={p.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
       {d.has.sponsors && <section aria-label="Partners" className="border-y border-white/10 py-8"><ul className="mx-auto flex max-w-7xl flex-wrap justify-center gap-x-12 gap-y-3 px-5 text-xl font-bold text-white/40" style={{ fontFamily: HEAD }}>{d.sponsors.map((s) => <li key={s.id}>{s.name}</li>)}</ul></section>}
 
+      {sup.node}
       <section id="gg-contact" className="scroll-mt-16 mx-auto grid max-w-7xl gap-10 px-5 py-20 lg:grid-cols-2">
         <div><h2 className="text-4xl font-extrabold sm:text-5xl" style={{ fontFamily: HEAD }}>Contact the organisers</h2><div className="mt-5 space-y-1.5 text-white/85">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 rounded-full border border-white/25 px-4 py-2 text-xs hover:bg-white/10" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} topics={['Delegation / team', 'Media accreditation', 'Volunteering', 'General']} buttonStyle={{ background: orange }} cls={{ input: 'w-full rounded-xl border border-white/20 bg-white/5 px-4 py-3 text-sm placeholder:text-white/45 focus:border-white/50 focus:outline-none', button: 'rounded-full px-8 py-3 text-sm font-bold text-[#2B1055]', note: 'text-sm text-white/75' }} />

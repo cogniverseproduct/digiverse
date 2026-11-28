@@ -175,6 +175,10 @@ export interface VideoItem {
 
 export interface ClientRequirements {
   organizationName: string;
+  /** Admin's section visibility and order for generated sections (hiding never deletes content). */
+  contentLayout?: { hidden: string[]; order: string[] };
+  /** Custom sections the client or Admin added ("Anything else to show?"), rendered in the design's style. */
+  customSections?: Array<{ id: string; title: string; body: string; images?: string[]; links?: Array<{ label: string; url: string }> }>;
   category: OrganizationCategory;
   sportsArchetype?: 'sports_club' | 'sports_tournament' | 'sports_academy';
   sportsData?: SportsWebsiteData;

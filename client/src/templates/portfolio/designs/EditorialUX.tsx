@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { PortfolioTemplateProps } from '../types';
 import { normalizePortfolio } from '../kit/data';
-import { BackgroundBlock, PfReveal, SmartImg, SocialRow, mailto, scrollToId, useFonts } from '../kit/ui';
+import { PfReveal, SmartImg, SocialRow, mailto, scrollToId, useFonts } from '../kit/ui';
+import { usePortfolioSupplements } from '../kit/supplements';
+import { MoreMenu } from '../../shared/integration/MoreMenu';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;1,9..144,300;1,9..144,400&family=Inter:wght@400;500;600&display=swap';
 const SERIF = '"Fraunces", Georgia, serif';
@@ -20,9 +22,10 @@ export const EditorialUX: React.FC<PortfolioTemplateProps> = (props) => {
   const ink = '#1E1A14';
   const paper = '#F6F1E7';
   const rule = 'border-[#1E1A14]/15';
-  const nav = [
+  const navBase = [
     d.has.projects && ['Work', 'ux-work'], d.bio && ['About', 'ux-about'], d.has.experience && ['Experience', 'ux-exp'], d.has.testimonials && ['Kind words', 'ux-quotes'], ['Contact', 'ux-contact']
   ].filter(Boolean) as [string, string][];
+  const sup = usePortfolioSupplements(d, 'editorial-ux', { head: SERIF, body: SANS, bg: paper, fg: ink, primary: '#2F8F5B', accent: '#2F8F5B', surface: '#EFE8DA', shape: { radius: '0px', card: 'ruled', rule: 'hairline', headingWeight: 500, headingSize: 2.75, eyebrow: 'italic', alternate: false } });
   const quote = d.testimonials[q % Math.max(1, d.testimonials.length)];
 
   return (
@@ -32,7 +35,7 @@ export const EditorialUX: React.FC<PortfolioTemplateProps> = (props) => {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <button type="button" onClick={() => scrollToId('ux-top')} className="text-xl italic" style={{ fontFamily: SERIF }}>{d.name}</button>
           <nav aria-label="Sections" className="hidden items-center gap-8 text-[13px] uppercase tracking-[0.14em] md:flex">
-            {nav.map(([l, id]) => <button key={id} type="button" onClick={() => scrollToId(id)} className="relative py-1 after:absolute after:inset-x-0 after:bottom-0 after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition-transform hover:after:scale-x-100">{l}</button>)}
+            {navBase.slice(0, -1).map(([l, id]) => <button key={id} type="button" onClick={() => scrollToId(id)} className="relative py-1 after:absolute after:inset-x-0 after:bottom-0 after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition-transform hover:after:scale-x-100">{l}</button>)}<MoreMenu items={sup.nav} onGo={scrollToId} buttonClass="py-1" panelStyle={{ background: paper, color: ink }} />{navBase.slice(-1).map(([l, id]) => <button key={id} type="button" onClick={() => scrollToId(id)} className="relative py-1 after:absolute after:inset-x-0 after:bottom-0 after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition-transform hover:after:scale-x-100">{l}</button>)}
           </nav>
           <button type="button" onClick={() => scrollToId('ux-contact')} className="rounded-full border px-4 py-2 text-[12px] uppercase tracking-[0.14em] transition hover:bg-[#1E1A14] hover:text-[#F6F1E7]" style={{ borderColor: ink }}>{d.cta}</button>
         </div>
@@ -138,7 +141,7 @@ export const EditorialUX: React.FC<PortfolioTemplateProps> = (props) => {
       )}
 
       {/* Contact */}
-      <BackgroundBlock d={d} id="ux-background" theme={{ text: ink, muted: 'rgba(30,26,20,.6)', border: 'rgba(30,26,20,.12)', accent: '#2F8F5B', font: SERIF }} />
+      {sup.node}
 
       <section id="ux-contact" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-24 text-center sm:px-8">
         <PfReveal><p className="text-[12px] uppercase tracking-[0.22em] text-[#1E1A14]/55">{d.available ? d.availabilityLabel : 'Say hello'}</p></PfReveal>

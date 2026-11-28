@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { ArrowUpRight, Mail, Star } from 'lucide-react';
 import type { PortfolioTemplateProps } from '../types';
 import { normalizePortfolio } from '../kit/data';
-import { BackgroundBlock, Lightbox, PfReveal, SmartImg, SocialRow, mailto, scrollToId, useFonts } from '../kit/ui';
+import { Lightbox, PfReveal, SmartImg, SocialRow, mailto, scrollToId, useFonts } from '../kit/ui';
+import { usePortfolioSupplements } from '../kit/supplements';
+import { MoreMenu } from '../../shared/integration/MoreMenu';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&family=Space+Grotesk:wght@400;500;700&display=swap';
 const DISPLAY = 'Unbounded, "Space Grotesk", sans-serif';
@@ -16,6 +18,7 @@ const COLORS = ['#FFD400', '#FF3D81', '#2F6BFF', '#00C2A8', '#FF7A1A'];
 export const GraphicBold: React.FC<PortfolioTemplateProps> = (props) => {
   useFonts(FONTS);
   const d = useMemo(() => normalizePortfolio(props, { art: 'poster', palette: 'candy' }), [props]);
+  const sup = usePortfolioSupplements(d, 'graphic-bold', { head: DISPLAY, body: SANS, bg: '#FFF8E7', fg: '#000000', primary: '#FF3D81', accent: '#FFD400', surface: '#FFFFFF', shape: { radius: '1.5rem', card: 'outline', headingWeight: 800, headingSize: 2.75, headingCase: 'uppercase', eyebrow: 'caps', alternate: true, rule: 'thick' } });
   const [cat, setCat] = useState('All');
   const [lb, setLb] = useState<number | null>(null);
   const cats = ['All', ...d.projectCategories];
@@ -33,6 +36,7 @@ export const GraphicBold: React.FC<PortfolioTemplateProps> = (props) => {
           <button type="button" onClick={() => scrollToId('gb-top')} className="flex items-center gap-2 text-sm font-bold sm:text-base" style={{ fontFamily: DISPLAY }}><span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FF3D81] text-white">{d.initials}</span><span className="hidden sm:inline">{d.name}</span></button>
           <nav aria-label="Sections" className="hidden gap-1 text-sm font-bold md:flex">
             {[d.has.projects && ['Work', 'gb-work'], d.bio && ['About', 'gb-about'], d.has.testimonials && ['Love', 'gb-love'], ['Hire me', 'gb-contact']].filter(Boolean).map((x, i) => { const [l, id] = x as [string, string]; return <button key={id} type="button" onClick={() => scrollToId(id)} className="rounded-full px-4 py-1.5 transition hover:text-white" style={{ ['--h' as string]: COLORS[i % 5] }} onMouseEnter={(e) => (e.currentTarget.style.background = COLORS[i % 5])} onMouseLeave={(e) => (e.currentTarget.style.background = '')}>{l}</button>; })}
+            <MoreMenu items={sup.nav} onGo={scrollToId} buttonClass="rounded-full px-4 py-1.5" panelStyle={{ background: '#FFFFFF', color: '#000000' }} />
           </nav>
           <button type="button" onClick={() => scrollToId('gb-contact')} className={`rounded-full ${border} bg-[#FFD400] px-4 py-1.5 text-sm font-bold transition hover:-translate-y-0.5`}>{d.cta.length > 18 ? 'Hire me' : d.cta}</button>
         </div>
@@ -113,7 +117,7 @@ export const GraphicBold: React.FC<PortfolioTemplateProps> = (props) => {
       )}
 
       {/* Contact */}
-      <BackgroundBlock d={d} id="gb-background" theme={{ text: '#000', muted: 'rgba(0,0,0,.65)', border: '#000', accent: '#FF3D81', font: DISPLAY }} />
+      {sup.node}
 
       <section id="gb-contact" className="scroll-mt-20 border-t-[3px] border-black bg-[#FF3D81] px-4 py-24 text-center sm:px-6">
         <PfReveal><h2 className="text-[clamp(2.4rem,9vw,7rem)] font-extrabold uppercase leading-[0.95] text-white" style={{ fontFamily: DISPLAY }}>Let’s make<br />something loud.</h2></PfReveal>

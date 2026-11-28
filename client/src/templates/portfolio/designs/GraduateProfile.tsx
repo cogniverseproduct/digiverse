@@ -3,6 +3,8 @@ import { Award, Briefcase, Download, ExternalLink, GraduationCap, Mail, MapPin, 
 import type { PortfolioTemplateProps } from '../types';
 import { normalizePortfolio } from '../kit/data';
 import { PfReveal, SmartImg, SocialRow, mailto, scrollToId, useActiveSection, useFonts } from '../kit/ui';
+import { usePortfolioSupplements } from '../kit/supplements';
+import { withSupplementNav } from '../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500&display=swap';
 const HEAD = 'Outfit, system-ui, sans-serif';
@@ -21,7 +23,7 @@ export const GraduateProfile: React.FC<PortfolioTemplateProps> = (props) => {
     ...d.recognition.map((r) => ({ id: r.id, title: r.title, venue: r.issuer, year: r.year, url: r.url, authors: [] as string[], type: r.kind === 'award' ? 'Award' : 'Certification' })),
     ...d.publications
   ];
-  const sections = [
+  const sectionsBase = [
     { id: 'gp-edu', label: 'Education', show: d.has.education },
     { id: 'gp-exp', label: 'Experience', show: d.has.experience },
     { id: 'gp-proj', label: 'Projects', show: d.has.projects },
@@ -29,6 +31,8 @@ export const GraduateProfile: React.FC<PortfolioTemplateProps> = (props) => {
     { id: 'gp-skills', label: 'Skills', show: d.has.skills },
     { id: 'gp-contact', label: 'Contact', show: true }
   ].filter((s) => s.show);
+  const sup = usePortfolioSupplements(d, 'graduate-profile', { head: HEAD, body: SANS, bg: '#FFFFFF', fg: '#0B1B2B', primary: '#0EA5E9', accent: '#6366F1', surface: '#F0F9FF', shape: { radius: '1.5rem', card: 'raised', headingWeight: 700, headingSize: 1.875, eyebrow: 'caps', alternate: false, width: '100%', pad: '0.5rem' } });
+  const sections = withSupplementNav(sectionsBase.map((x) => [x.label, x.id] as [string, string]), sup.nav).map(([l, id]) => ({ id, label: sectionsBase.some((x) => x.id === id) ? l : l, show: true }));
   const active = useActiveSection(sections.map((s) => s.id));
   const card = 'rounded-3xl border border-sky-100 bg-white shadow-[0_10px_40px_-20px_rgba(14,116,144,.25)]';
 
@@ -109,6 +113,7 @@ export const GraduateProfile: React.FC<PortfolioTemplateProps> = (props) => {
             </section>
           )}
 
+          {sup.node}
           <section id="gp-contact" className="scroll-mt-24">
             <PfReveal className="rounded-3xl bg-gradient-to-br from-[#0EA5E9] via-[#6366F1] to-[#A855F7] p-8 text-center text-white sm:p-12"><h2 className="text-3xl font-bold sm:text-4xl" style={{ fontFamily: HEAD }}>Let’s connect</h2><p className="mx-auto mt-3 max-w-lg text-white/85">{d.available ? d.availabilityLabel + '. ' : ''}I’d love to hear about opportunities, internships and interesting problems.</p><a href={mailto(d.email, `Opportunity for ${d.name}`)} className="mt-7 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 font-bold text-sky-800 shadow-xl transition hover:-translate-y-0.5"><Mail className="h-4 w-4" />{d.cta}</a></PfReveal>
           </section>

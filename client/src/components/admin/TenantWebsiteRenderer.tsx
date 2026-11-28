@@ -27,8 +27,10 @@ import type {
 import { CulturalTemplateDispatcher, resolveCulturalTemplateForProject } from '../../templates/cultural/CulturalTemplateDispatcher';
 import { CulturalLiveFrame } from '../../templates/cultural/CulturalLiveFrame';
 import { NgoLiveFrame } from '../../templates/ngo/NgoLiveFrame';
+import { NgoTemplateDispatcher } from '../../templates/ngo/NgoTemplateDispatcher';
 import { isNgoTemplateIdLite } from '../../templates/ngo/ids';
 import { EventLiveFrame } from '../../templates/event/EventLiveFrame';
+import { EventTemplateDispatcher } from '../../templates/event/EventTemplateDispatcher';
 import { isEventTemplateIdLite } from '../../templates/event/ids';
 import type { PortfolioWebsiteData } from '../../types/portfolio';
 import { PortfolioTemplateDispatcher } from '../../templates/portfolio/PortfolioTemplateDispatcher';
@@ -5058,20 +5060,27 @@ export const TenantWebsiteRenderer: React.FC<TenantWebsiteRendererProps> = ({
     );
   }
 
-  // Event projects that picked a library template render exactly that template in a sandboxed frame, the same one the library previewed.
-  // The id is never swapped: an id that is not in the library shows a visible message instead of a different design. Projects created
-  // before the library keep the inline renderer.
+  // Event projects that picked a library template render exactly that template (a retired first-library id renders the design it maps to).
+  // Inline on the live site and in the Studio, and in a same-origin frame when a device width is being previewed, as Sports does.
+  // Projects created before the library keep the inline renderer.
   const eventTemplateId = website.selectedTemplate?.templateId || requirements.selectedTemplate?.templateId;
   if (isEvent && isEventTemplateIdLite(eventTemplateId) && eventData) {
-    const eventContent = (
+    const eventContent = previewViewport ? (
       <EventLiveFrame
         templateId={eventTemplateId}
-        viewport={previewViewport || 'desktop'}
-        fill={!inBrowserFrame}
+        viewport={previewViewport}
         requirements={requirements}
         eventData={eventData}
         website={website}
-        mode="live"
+      />
+    ) : (
+      <EventTemplateDispatcher
+        templateId={eventTemplateId}
+        requirements={requirements}
+        eventData={eventData}
+        website={website}
+        activePage={activePage}
+        onNavigate={goToPage}
       />
     );
     if (!inBrowserFrame) return eventContent;
@@ -5091,23 +5100,32 @@ export const TenantWebsiteRenderer: React.FC<TenantWebsiteRendererProps> = ({
             <Shield className="h-3.5 w-3.5" /> {browserBadge}
           </span>
         </div>
-        <div className="relative bg-[#EEF1F6] p-2" data-event-preview-frame>{eventContent}</div>
+        <div className={previewViewport ? 'relative bg-[#EEF1F6] p-2' : 'relative max-h-[80vh] overflow-y-auto'} style={previewViewport ? undefined : { transform: 'translateZ(0)' }} data-event-preview-frame>{eventContent}</div>
       </div>
     );
   }
 
-  // Social & NGO projects that picked a library template render exactly that template in a sandboxed frame. The id is never swapped:
-  // an id that is not in the library shows a visible message instead of a different design. Projects created before the library keep the inline renderer below.
+  // Social & NGO projects that picked a library template render exactly that template (a retired first-library id renders the design it
+  // maps to). Inline on the live site and in the Studio, and in a same-origin frame when a device width is being previewed.
+  // Projects created before the library (including the `ngo_*` cards) keep the inline renderer below.
   const ngoTemplateId = website.selectedTemplate?.templateId || requirements.selectedTemplate?.templateId;
   if (isNGO && isNgoTemplateIdLite(ngoTemplateId) && ngoData) {
-    const ngoContent = (
+    const ngoContent = previewViewport ? (
       <NgoLiveFrame
         templateId={ngoTemplateId}
-        viewport={previewViewport || 'desktop'}
-        fill={!inBrowserFrame}
+        viewport={previewViewport}
         requirements={requirements}
         ngoData={ngoData}
         website={website}
+      />
+    ) : (
+      <NgoTemplateDispatcher
+        templateId={ngoTemplateId}
+        requirements={requirements}
+        ngoData={ngoData}
+        website={website}
+        activePage={activePage}
+        onNavigate={goToPage}
       />
     );
     if (!inBrowserFrame) return ngoContent;
@@ -5127,7 +5145,7 @@ export const TenantWebsiteRenderer: React.FC<TenantWebsiteRendererProps> = ({
             <Shield className="h-3.5 w-3.5" /> {browserBadge}
           </span>
         </div>
-        <div className="relative bg-[#EEF1F6] p-2" data-ngo-preview-frame>{ngoContent}</div>
+        <div className={previewViewport ? 'relative bg-[#EEF1F6] p-2' : 'relative max-h-[80vh] overflow-y-auto'} style={previewViewport ? undefined : { transform: 'translateZ(0)' }} data-ngo-preview-frame>{ngoContent}</div>
       </div>
     );
   }

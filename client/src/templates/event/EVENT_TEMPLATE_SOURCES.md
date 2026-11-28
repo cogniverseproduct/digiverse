@@ -1,70 +1,137 @@
-# Event template sources and sourcing decisions
+# Event template library: sources and provenance
 
-The Event library holds only real, third-party website templates. DigiVerse does not design them. Each template's code is kept as its author published it; only the sample content is replaced by the client's data through a `mapping.json` file.
+This file records where every one of the 56 Event templates comes from. It is kept next to the code so it changes with it.
+The legal summary is in [LICENSES.md](./LICENSES.md); the migration that produced this library is described in
+[`docs/EVENT_NGO_MIGRATION_REPORT.md`](../../../../docs/EVENT_NGO_MIGRATION_REPORT.md).
 
-All candidates below were downloaded into isolated folders, never executed outside a browser sandbox, and their `LICENSE` file was read. Every one carried an MIT licence file. Admission was therefore decided by design fit, asset ownership and library policy, not by the code licence alone.
+## Position
 
-## Admitted (7)
+**All 56 templates are original implementations written for DigiVerse** (owner decision, 2026-11-27: "Original, like the
+other engines"; eight per category). No third-party template, theme, markup, CSS, copy, icon set, photograph or logo was
+copied, adapted or bundled. Layouts, components, procedural artwork (SVG generated from the event's name) and demo content
+were written in this repository. Every page renders through the shared React engine in `kit/` and the Universal Dynamic
+Content Integration Engine in `../shared/integration/`.
 
-| Template id | Category | Upstream | Commit | Licence | Retrieved |
+The "Design conventions" column names the *genre* of website that informed each direction (for example "large technology
+summit websites"). These are general conventions, not specific sites; nothing was traced from a particular website.
+
+This replaces the earlier rule ("the library holds only real, third-party templates"). That library is retired; its record
+is kept below.
+
+## Research pass (2026-11-27)
+
+Before writing original designs, open-source event templates were checked again for anything that could be reused legally
+on white-label client sites. Nothing was copied.
+
+| Candidate | What it is | Licence found | Decision |
+| --- | --- | --- | --- |
+| Creative Tim event landing page | Next.js + Material Tailwind landing page | MIT code, with a separate product licence agreement for the UI kit | **Not used.** Different stack, and the kit's own licence terms would travel with every client site. |
+| salimhamed/wedding-website | A couple's personal wedding site (Bootstrap + AWS Amplify) | MIT | **Not used.** A personal site wired to its owner's backend, not a template. |
+| wellspring, MattiasHenders/wedding-template, nimjj/template | Wedding and event pages | No LICENSE file | **Not used.** A repository without a licence grants no reuse rights. |
+| "Milan" event template | Listed as free | The listing redirects to a different commercial product | **Not used.** Licence could not be established. |
+
+The earlier evaluation (2026-11-19, recorded in full in git history of this file) reached the same result for every other
+candidate: Next.js exports that re-render over the page, pages that build their content from in-page JavaScript, GSAP or
+tracker dependencies, Unsplash photographs outside the code licence, missing licences, and marketplace terms that forbid
+redistribution inside a builder.
+
+## The 56 designs
+
+| Id | Name | Category | Design conventions (genre, not a specific site) | Fonts (heading / body, SIL OFL) | Native sections |
 | --- | --- | --- | --- | --- | --- |
-| `conference-shift26` (SHIFT/26) | Conference & Seminar | https://github.com/Novpix/free-html-templates, `templates/event-conference` | `9765e79` | MIT, (c) 2026 Novpix LLC (ZumaTools) | 2026-11-19 |
-| `wedding-evermore` (Evermore) | Wedding & Private | https://github.com/Novpix/free-html-templates, `templates/wedding` | `9765e79` | MIT, (c) 2026 Novpix LLC (ZumaTools) | 2026-11-19 |
-| `launch-aube` (Aube) | Launch & Product Reveal | https://github.com/Novpix/free-html-templates, `templates/coming-soon` | `9765e79` | MIT, (c) 2026 Novpix LLC (ZumaTools) | 2026-11-19 |
-| `festival-ondo` (ONDO, native build) | Festival & Concert | https://github.com/8bsite/event-website-template, `index.html` | `690d121` | MIT, (c) 2026 8B (https://8b.com) | 2026-11-19 |
-| `festival-cutshort` (Cut Short, native build) | Festival & Concert | https://github.com/8bsite/film-festival-website-template, `index.html` | `ebc5b7e` | MIT, (c) 2026 8B (https://8b.com) | 2026-11-19 |
-| `exhibition-nocturna` (Nocturna, native build) | Exhibition & Trade Fair | https://github.com/8bsite/art-gallery-website-template, `index.html` | `6e42c9d` | MIT, (c) 2026 8B (https://8b.com) | 2026-11-19 |
-| `exhibition-wrenfield` (Wrenfield, native build) | Exhibition & Trade Fair | https://github.com/8bsite/museum-website-template, `index.html` | `8a523f4` | MIT, (c) 2026 8B (https://8b.com) | 2026-11-19 |
+| `summit-keynote` | Summit Keynote | Conference & Seminar | Large technology summit websites | Unbounded / Inter | About, Speakers, Schedule, Tracks, Tickets, Sponsors, Venue, Travel, FAQ |
+| `academic-symposium` | Academic Symposium | Conference & Seminar | University symposium programmes and conference proceedings | EB Garamond / Source Serif 4 | Call & scope, Invited lectures, Programme, Sessions, Venue, Travel, Practical notes |
+| `developer-conf` | Developer Conf | Conference & Seminar | Developer conference and documentation websites | JetBrains Mono / IBM Plex Sans | README, Speakers, Schedule, Passes, Sponsors, Talks, FAQ |
+| `leadership-forum` | Leadership Forum | Conference & Seminar | Business magazines and leadership forums | Playfair Display / Lato | The forum, Voices, Agenda, Venue, Partners, Questions |
+| `medical-congress` | Medical Congress | Conference & Seminar | Medical association congress websites | Lexend / Source Sans 3 | Overview, Scientific programme, Tracks, Faculty, Registration, Venue, Travel, Industry partners, FAQ |
+| `startup-meetup` | Startup Meetup | Conference & Seminar | Community meetup and demo-day pages | Bricolage Grotesque / Figtree | What is this, On stage, Run of show, Get in, Backed by, Last time, FAQ |
+| `global-forum` | Global Forum | Conference & Seminar | International forums and multilateral conferences | Sora / Noto Sans | About, Join online, Speakers, Programme, Themes, Venue, Partners, FAQ |
+| `design-week` | Design Week | Conference & Seminar | Design weeks and Swiss poster design | Archivo Black / Archivo | Intro, Speakers, Programme, Pictures, Tickets, Location |
+| `headliner-poster` | Headliner Poster | Festival & Concert | Screen-printed gig posters | Anton / Work Sans | Line-up, Set times, Tickets, Venue, Info |
+| `open-air-fields` | Open Air Fields | Festival & Concert | Summer and family music festivals | Shrikhand / Nunito | Line-up, Timetable, Tickets, Getting there, The site, Memories, Good to know |
+| `neon-night` | Neon Night | Festival & Concert | Electronic music festivals and club nights | Krona One / Rubik | Line-up, Timetable, Tickets, Gallery, Aftermovie, FAQ |
+| `jazz-club` | Jazz Club | Festival & Concert | Jazz clubs and supper-club programmes | Limelight / Raleway | Performers, Sets, Reservations, The room, House notes |
+| `classical-season` | Classical Season | Festival & Concert | Concert hall and orchestra season brochures | Bodoni Moda / Jost | The season, Concerts, Artists, Tickets, The hall, Visiting, Questions |
+| `folk-roots` | Folk Roots | Festival & Concert | Folk festivals and village music gatherings | Alegreya / Alegreya Sans | Our gathering, Musicians, Programme, Pictures, Tickets, Finding us, FAQ |
+| `street-food-fest` | Street Food Fest | Festival & Concert | Night markets and street-food festivals | Bowlby One / Karla | Stalls, What's on, Snaps, Where, Getting here, FAQ |
+| `film-festival` | Film Festival | Festival & Concert | International film festivals | Gloock / Manrope | The festival, Screenings, Guests & jury, Competition, Passes, Trailers, Cinemas, FAQ |
+| `boardroom-summit` | Boardroom Summit | Corporate & Business Events | Corporate summit and conference microsites | Libre Baskerville / Public Sans | Overview, Speakers, Agenda, Venue, Logistics, FAQ |
+| `annual-general-meeting` | Annual General Meeting | Corporate & Business Events | Company and association AGM notices | Merriweather / Mulish | Notice of meeting, Order of business, Presenting, Venue, Attending online, Questions |
+| `offsite-retreat` | Offsite Retreat | Corporate & Business Events | Company retreats and lodge stays | Young Serif / Plus Jakarta Sans | The retreat, Itinerary, Where we stay, Getting there, The place, Packing & FAQ |
+| `partner-conference` | Partner Conference | Corporate & Business Events | Partner and customer conferences | Outfit / Hanken Grotesk | Why attend, Speakers, Agenda, Tracks, Registration, Sponsors, Venue, FAQ |
+| `town-hall` | Town Hall | Corporate & Business Events | Company all-hands invitations | Red Hat Display / Red Hat Text | About, Join, Agenda, Hosts, Questions |
+| `sales-kickoff` | Sales Kickoff | Corporate & Business Events | Sales kickoffs and sports broadcasts | Big Shoulders Display / Barlow | The mission, Headliners, Game plan, Arena, Highlights, FAQ |
+| `investor-day` | Investor Day | Corporate & Business Events | Capital markets days and financial newspapers | Newsreader / Schibsted Grotesk | Overview, Programme, Presenters, Webcast, Venue, Investor questions |
+| `training-workshop` | Training Workshop | Corporate & Business Events | Professional training and bootcamp pages | Urbanist / Atkinson Hyperlegible | What you will learn, Sessions, Trainers, Enrol, Venue, FAQ |
+| `expo-hall` | Expo Hall | Exhibition & Trade Fair | Trade-show and expo websites | Rajdhani / Inter | About, Exhibitors, Floor plan, Programme, Tickets, Venue, Travel, Sponsors |
+| `industrial-trade-fair` | Industrial Trade Fair | Exhibition & Trade Fair | Engineering and machinery fairs | Oswald / Libre Franklin | Exhibitors, Halls, Programme, Tickets, Fairground, Travel |
+| `white-cube-art-fair` | White Cube Art Fair | Exhibition & Trade Fair | Contemporary art fairs and gallery sites | Instrument Serif / Instrument Sans | About, Galleries, Works, Programme, Tickets, Visit |
+| `design-expo` | Design Expo | Exhibition & Trade Fair | Design festivals and craft fairs | Syne / DM Sans | Exhibitors, Talks, Speakers, Images, Tickets, Venue |
+| `motor-show` | Motor Show | Exhibition & Trade Fair | International motor shows | Michroma / Saira | Marques, Premieres, Gallery, Films, Programme, Tickets, Venue |
+| `career-fair` | Career Fair | Exhibition & Trade Fair | University and city careers fairs | Poppins / Karla | About, Employers, Talks, Speakers, Venue, FAQ |
+| `book-fair` | Book Fair | Exhibition & Trade Fair | Book fairs and literary festivals | Libre Caslon Text / Crimson Pro | About, Publishers, Authors, Programme, Tickets, Venue, FAQ |
+| `science-expo` | Science Expo | Exhibition & Trade Fair | Science festivals and innovation expos | Space Grotesk / Space Mono | Exhibits, Programme, Speakers, Map, Tickets, FAQ |
+| `garden-romance` | Garden Romance | Wedding & Private Events | Garden weddings and stationery suites | Cormorant Infant / Nunito Sans | Our story, The day, Venue, Travel, Stay, Registry, Moments, FAQ |
+| `royal-indian-wedding` | Royal Indian Wedding | Wedding & Private Events | Indian wedding invitations | Rozha One / Hind | Our story, Celebrations, Venue, Travel, Stay, Gallery, FAQ |
+| `minimal-modern-wedding` | Minimal Modern | Wedding & Private Events | Modern minimalist wedding stationery | Tenor Sans / Albert Sans | Story, Schedule, Stay, Registry, FAQ |
+| `beach-destination` | Beach Destination | Wedding & Private Events | Destination weddings by the sea | Yeseva One / Quicksand | Our story, The weekend, Getting there, Stay, Gallery, FAQ |
+| `rustic-barn` | Rustic Barn | Wedding & Private Events | Country barn weddings | Amatic SC / Josefin Sans | Our story, The day, The barn, Stay, Registry, FAQ |
+| `art-deco-gala` | Art Deco Gala | Wedding & Private Events | Art deco ballrooms and gala invitations | Marcellus SC / Josefin Slab | Our story, The evening, Venue, Accommodation, Registry, Gallery, FAQ |
+| `milestone-birthday` | Milestone Birthday | Wedding & Private Events | Birthday party invitations | Rubik Mono One / Rubik | The party, Plan, Where, Throwbacks, FAQ |
+| `anniversary-soiree` | Anniversary Soirée | Wedding & Private Events | Anniversary dinners and soirées | Gilda Display / Spectral | Our years, The evening, Venue, Gallery, FAQ |
+| `gala-gold` | Gala Gold | Award Ceremony & Special Events | Black-tie award galas | Cinzel / Montserrat | The awards, Categories, Hosts, The evening, Tables, Sponsors, Venue |
+| `red-carpet` | Red Carpet | Award Ceremony & Special Events | Film and music award premieres | Abril Fatface / Mulish | Nominees, Presenters, Red carpet, Watch, Tickets, Venue, FAQ |
+| `industry-honours` | Industry Honours | Award Ceremony & Special Events | Trade and industry award programmes | IBM Plex Serif / IBM Plex Sans | About, Categories, Judges, Ceremony, Partners, Tickets, FAQ |
+| `academic-honours` | Academic Honours | Award Ceremony & Special Events | University prize-givings | Crimson Pro / Libre Franklin | About, Honours, Guests, Order of ceremony, Venue, Guest notes |
+| `sports-honours` | Sports Honours | Award Ceremony & Special Events | Sports personality award shows | Teko / Barlow Semi Condensed | Awards, Hosts, Run of show, Highlights, Tickets, Partners |
+| `creative-awards` | Creative Awards | Award Ceremony & Special Events | Design and advertising awards | Bungee / Be Vietnam Pro | Shortlist, Work, Jury, Programme, Tickets, Sponsors |
+| `community-heroes` | Community Heroes | Award Ceremony & Special Events | Local community awards | Baloo 2 / Nunito Sans | About, Our heroes, Hosts, Moments, Venue, FAQ |
+| `student-awards` | Student Awards | Award Ceremony & Special Events | School prize days | Lilita One / Lexend | Awards, Programme, Guests, Gallery, Venue, FAQ |
+| `keynote-reveal` | Keynote Reveal | Launch & Product Reveal | Product keynote launch pages | Manrope / Inter Tight | Introducing, Highlights, Tech specs, Film, Watch live, Event |
+| `countdown-drop` | Countdown Drop | Launch & Product Reveal | Sneaker and streetwear drops | Orbitron / Exo 2 | The drop, Features, Teaser, FAQ |
+| `app-launch` | App Launch | Launch & Product Reveal | App and SaaS launch pages | Onest / Plus Jakarta Sans | The app, Features, Details, Launch stream, FAQ |
+| `book-launch` | Book Launch | Launch & Product Reveal | Bookshop launch evenings | Prata / Lora | The book, Author & guests, Evening, Venue, Seats, FAQ |
+| `vehicle-unveil` | Vehicle Unveil | Launch & Product Reveal | Car and motorcycle launches | Audiowide / Titillium Web | The vehicle, Highlights, Specifications, Film, Gallery, Unveil venue |
+| `collection-drop` | Collection Drop | Launch & Product Reveal | Fashion-house collection launches | Italiana / Jost | The collection, Looks, Lookbook, Show, Venue |
+| `album-release` | Album Release | Launch & Product Reveal | Record releases and listening parties | Righteous / Rubik | The record, Artists, Release night, Videos, Tickets, Venue |
+| `hardware-specs` | Hardware Specs | Launch & Product Reveal | Technical hardware product pages | Chakra Petch / IBM Plex Mono | Product, Features, Specifications, Video, FAQ |
 
-Each bundle lives in `client/public/event-templates/<id>/` with the upstream `LICENSE`, a `CREDITS.md` (what is third-party, what DigiVerse changed), `mapping.json` and a self-contained `index.html`. Their only outside requests are Google Fonts (SIL Open Font License). They contain no photographs, no JavaScript libraries and no analytics; artwork is original vector art released under the same MIT licence.
+Sections not listed for a design are still shown when the client supplies them: the integration engine generates them in
+that design's fonts, colours, corner radius, card style and spacing (`data-dv-supplement` sections). Nothing the client
+entered is dropped.
 
-ONDO is the exception to "no photographs": its upstream page uses 29 Unsplash photographs that its author says are not covered by the MIT licence. They are never copied into the repository and never loaded on a client site; only the labelled "Original template sample" preview loads them from Unsplash. On a client site the opening picture, line-up portraits and photo wall show the organiser's own photographs, or are left out. ONDO's font (Asta Sans) loads from Google Fonts (SIL Open Font License) and its "Design: 8B" footer credit is kept. Only its native build is used; the GSAP variant is excluded by policy.
+## Retired first library (third-party HTML bundles)
 
-Cut Short, Nocturna and Wrenfield follow the same rules as ONDO: they are 8B's native builds (the GSAP variants are not used), their Unsplash photographs (15, 19 and 24; every author is listed as "(unknown)" upstream) are never shipped or loaded on a client site, the "Design: 8B" credit is kept, and every change DigiVerse made is listed in each bundle's `CREDITS.md`. Those changes are small: one header comment, and one-line guards in scripts that assume a section always exists (Cut Short: 1 script, Nocturna: 4, Wrenfield: 1) plus, for Nocturna, one CSS property that removes a 1px sideways scroll in the original preview. Sections that only make sense for the sample (film submissions, midnight screening, drawers, fieldwork) are removed on client sites; everything else is filled with the organiser's data, and headings that named sample things are relabelled.
+The first Event library bound seven MIT-licensed HTML bundles by CSS selector inside a sandboxed frame. It was retired
+on 2026-11-27 because the binder silently dropped data (unmatched selectors, item caps, minimum counts, unclaimed sections),
+could not add a section, and left Corporate & Business and Award Ceremony without any template. The bundles, their
+`LICENSE`/`CREDITS.md` files and their card images were removed from the repository; no client data or database record was
+changed. A project that stored one of these ids keeps it, and the id renders the mapped design of the same category
+(`LEGACY_EVENT_TEMPLATE_IDS` in `ids.ts`, `RETIRED_EVENT_TEMPLATE_IDS` in `server/src/services/eventCatalog.ts`).
 
-## Category coverage
+| Retired id | Former upstream (MIT) | Copyright | Now renders |
+| --- | --- | --- | --- |
+| `conference-shift26` | Novpix/free-html-templates @ 9765e79, `templates/event-conference` | Novpix LLC (ZumaTools), 2026 | `summit-keynote` |
+| `wedding-evermore` | Novpix/free-html-templates @ 9765e79, `templates/wedding` | Novpix LLC (ZumaTools), 2026 | `garden-romance` |
+| `launch-aube` | Novpix/free-html-templates @ 9765e79, `templates/coming-soon` | Novpix LLC (ZumaTools), 2026 | `keynote-reveal` |
+| `festival-ondo` | 8bsite/event-website-template @ 690d121 (native build) | 8B (https://8b.com), 2026 | `open-air-fields` |
+| `festival-cutshort` | 8bsite/film-festival-website-template @ ebc5b7e (native build) | 8B, 2026 | `film-festival` |
+| `exhibition-nocturna` | 8bsite/art-gallery-website-template @ 6e42c9d (native build) | 8B, 2026 | `white-cube-art-fair` |
+| `exhibition-wrenfield` | 8bsite/museum-website-template @ 8a523f4 (native build) | 8B, 2026 | `expo-hall` |
 
-| Category | Templates | Status |
-| --- | --- | --- |
-| Conference & Seminar | 1 | Available |
-| Wedding & Private | 1 | Available |
-| Launch & Product Reveal | 1 | Available |
-| Festival & Concert | 2 | Available |
-| Corporate & Business | 0 | No qualifying template found; shown as unavailable |
-| Exhibition & Trade Fair | 2 | Available |
-| Award Ceremony & Special | 0 | No qualifying template found; shown as unavailable |
-
-A category with no template is not padded with a generic or invented layout.
-
-## Evaluated and not admitted
-
-| Candidate | Why it is not in the library |
-| --- | --- |
-| Novpix `app-landing` (Sprout), `saas-landing` (Pulse) | Software marketing sites (app-store buttons, subscription pricing and trial buttons), not launch-event designs. |
-| Novpix other templates (agency, business, restaurant, ...) | Not event designs. |
-| 8bsite `event-website-template` GSAP variant (`index.gsap.html`) | Excluded by policy (GSAP's licence restricts use in website-builder products). The native build of the same template is admitted as `festival-ondo`. |
-| 8bsite `product-landing-page-template` (Hushkey) | Evaluated and rejected as a launch template: a single-product page whose hero panel and four interactive sections (states, modes, dimmer, chords) are demos of that device's own keys. Stripped of them little of the design remains; kept, they would show a keypad that has nothing to do with the client's launch. |
-| 8bsite `app-landing-page-template` (Linea) | Evaluated and rejected for the same reason: a captioning app whose hero, phone mock-up and demo sections are specific to that product. |
-| mmrahmanbappi `100-free-html-templates` (Buildwell Summit, Night Market Live, The Low Tides, Amara & Theo, Lumo, Nookery, Shopkeeper School, plus the NGO pages Clearwater Fund and Maple Street) | MIT, and admitted in principle by the owner (decision D6). Verified individually and **none passes**: each page builds its speakers, agenda, tickets, gigs, gallery or donation amounts at run time from JavaScript data arrays inside the page (measured: 500 to 2,000 characters of static text against 2,000 to 5,400 of script), so the static binder cannot reach the content without rewriting each template's own scripts. Several also carry a ticket cart ("Continue to payment"), a donation widget or a form backend, which the no-payments rule forbids. Authorship of the repository is also unverifiable. |
-| jonathanrao99 `ForumX-Conference-Template`, ikasu-io `template-next-festival` (Kweldertij) | Next.js static exports. The page is a React application: when it starts it re-renders over the page and would discard the client's data, and without its scripts the animations do not run. They build (ForumX only after three route patches) but cannot be bound faithfully. ForumX's hero is also a real, identifiable photograph, and Kweldertij's photographs are AI-generated. Not admitted. |
-| Rainier-PS `Invitation-Template` | MIT with a required author credit, and its page renders from a JSON data file at run time (a different mechanism from the static binder). Not integrated; a data-injection path would be needed. |
-| pinylabs `halftone`, `common-room`; smart-developer1791 `astro-synthwave-festival-landing`; wpinfusion `pawstronaut` | Could not be built on this machine (Node 22.17.1 is below Astro 7's minimum of 22.23.4; a `@tailwindcss/vite` version mismatch for the other two). Unverified, not rejected: recorded as blocked by the environment. |
-| TemplateMo, uiCookies, Tooplate | Their terms restrict redistribution or use inside a builder. Not integrated. Draft permission-request emails exist (never sent) for the owner to review. |
-| walice `wedding-template`, dewanakl `undangan` | Hotjar and Google Tag Manager trackers and a comment backend. Not admitted. |
-| karunkumarjha `wedding-card-template` | Bundles a 1937 recording with a doubtful public-domain claim and gates its content behind a click. Not admitted. |
-| MiddleSugar7000 `volt-arc-landing-page-template` | Needs GSAP ScrollTrigger and Three.js from CDNs. GSAP's licence restricts use in website-builder products, so it is not admitted. |
-| ColorlibHQ `bootstrap-templates` (e.g. `summit-conf`, `marigold`) | Excluded by the owner's decision D2 (no Bootstrap 6 alpha). |
-| Astroyo `event-landing-template` | Rendered an empty page in an isolated browser test (a script or asset failed). Not admitted. |
-| statpio `statpio-template-event` | A plain wedding page whose bundled photographs have no stated provenance. Not admitted. |
-| Stephen-Adom `rockfest` | Dated jQuery page that shows third-party company logos and real people's photographs. Not admitted. |
-| oxcdx `expoWebsiteTemplate` | 2018 page that failed 53 requests (dead remote services and libraries) in the isolated test. Not admitted. |
-| themefisher `eventre-bootstrap` | Rejected: a 2017 Bootstrap 4 page that repeats the same four faces and ships 246 files of demo photographs with no stated licence. |
-| i-am-fran `wedding-website-template` | Downloaded; not evaluated further. |
+None of their code, markup, artwork or text is used by the new designs.
 
 ## Rules for adding a template
 
-1. Read the real `LICENSE` file in a fresh clone. Accept MIT, Apache-2.0, BSD, ISC, CC0. Credit-required licences only with the credit kept visible.
-2. Check every asset (fonts, icons, images, videos, libraries). Photographs not covered by the code licence are never shipped or loaded on a client site.
-3. Reject anything that needs GSAP, a tracker, or an external script on the client's site.
-4. Add the id to `ids.ts` and to `server/src/services/eventCatalog.ts` (a unit test fails if they drift), the entry to `registry.ts`, fictional demo data, a preview image captured from the real preview, and the bundle folder.
-5. The unit test `server/test/unit/eventTemplateLibrary.test.ts` must pass, including the live-mode check that no upstream sample text, form, payment wording or stock photograph survives.
+1. Write it as an original design in `designs/<category>/<PascalId>.tsx` using `useEventView`, `eventTheme` and
+   `<EventDesign>`; render the hero yourself and declare native sections in `sections.ts`.
+2. Fonts: Google Fonts under the SIL Open Font License only, loaded with `gfonts()`; the registry `tokens` must equal the
+   design's `P` constant (unit tested).
+3. No photographs, icon packs, trackers, external scripts, payment flows or invented content. Demo data is fictional and
+   uses reserved `.example` domains.
+4. Add the id to `ids.ts` and `server/src/services/eventCatalog.ts`, the entry to `registry.ts`, and a card captured from the
+   real preview route into `client/public/images/event-templates/<id>.jpg`.
+5. `server/test/unit/eventTemplateLibrary.test.ts` and `server/test/unit/eventNgoContentIntegration.test.ts` must pass.
+   The second renders every design with a sentinel-tagged dataset and fails if any value the client supplied is missing.
+6. If third-party material is ever considered again, read its own `LICENSE` file first and record it here and in
+   LICENSES.md before any code lands.

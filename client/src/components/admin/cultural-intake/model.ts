@@ -4,13 +4,14 @@ import type {
   CulturalSponsor, CulturalWebsiteData, FestivalType, PujaRitualScheduleItem, PujaThemeDecoration, PujaVisitorGuide
 } from '../../../types/cultural';
 import type { CulturalCategory } from '../../../templates/cultural/types';
+import { CUSTOM_SECTION_FIELDS, CUSTOM_SECTION_TITLE, CUSTOM_SECTION_HINT, customItemLabel, entriesToCustomSections } from '../wizard/customSectionsIntake';
 
 /* ------------------------------------------------------------------ form shape */
 
 /** One card in a repeatable list. Every value is kept as text (or text lists / nested cards) so drafts round-trip and validation is uniform. */
 export interface Entry { id: string; [key: string]: string | string[] | Entry[] }
 
-export type ListKey = 'leadership' | 'activities' | 'events' | 'news' | 'sponsors' | 'gallery' | 'membershipTypes' | 'days' | 'themeImages' | 'pastThemes' | 'causes';
+export type ListKey = 'leadership' | 'activities' | 'events' | 'news' | 'sponsors' | 'gallery' | 'membershipTypes' | 'days' | 'themeImages' | 'pastThemes' | 'causes' | 'custom';
 
 export interface IntakeForm {
   v: Record<string, string>;
@@ -23,7 +24,7 @@ export type FieldErrors = Record<string, string>;
 let uid = 0;
 export const newId = (p: string) => `${p}_${Date.now().toString(36)}${(uid++).toString(36)}`;
 
-const LIST_KEYS: ListKey[] = ['leadership', 'activities', 'events', 'news', 'sponsors', 'gallery', 'membershipTypes', 'days', 'themeImages', 'pastThemes', 'causes'];
+const LIST_KEYS: ListKey[] = ['leadership', 'activities', 'events', 'news', 'sponsors', 'gallery', 'membershipTypes', 'days', 'themeImages', 'pastThemes', 'causes', 'custom'];
 
 /** Every field starts empty. Only the chosen template's colours are pre-set; nothing is invented for the client. */
 export function emptyForm(template: SelectedTemplateMetadata): IntakeForm {
@@ -159,7 +160,7 @@ const contactStep: StepSpec = {
     { key: 'facebook', label: 'Facebook page', kind: 'url' }, { key: 'instagram', label: 'Instagram', kind: 'url' }, { key: 'twitter', label: 'X (Twitter)', kind: 'url' }, { key: 'youtube', label: 'YouTube channel', kind: 'url' }
   ] }]
 };
-const reviewStep: StepSpec = { id: 'review', title: 'Review & generate', subtitle: 'Check what will appear on the website, then create it.', sections: [{ kind: 'review' }] };
+const reviewStep: StepSpec = { id: 'review', title: 'Review & generate', subtitle: 'Check what will appear on the website, then create it.', sections: [{ kind: 'list', list: 'custom', title: CUSTOM_SECTION_TITLE, hint: CUSTOM_SECTION_HINT, addLabel: 'Add a section', itemLabel: customItemLabel, fields: CUSTOM_SECTION_FIELDS, blank: () => ({ id: newId('custom'), title: '', body: '', images: '', links: '' }) }, { kind: 'review' }] };
 const mediaStep: StepSpec = { id: 'gallery', title: 'Gallery & video', sections: [galleryList, { kind: 'media' }] };
 
 const ASSOCIATION_STEPS: StepSpec[] = [
@@ -338,7 +339,7 @@ const lines = (v: unknown) => str(v).split('\n').map((l) => l.trim()).filter(Boo
 const opt = (s: string) => (s ? s : undefined);
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-export function buildRequirements(input: IntakeForm, category: CulturalCategory): ClientRequirements {
+function buildBaseRequirements(input: IntakeForm, category: CulturalCategory): ClientRequirements {
   const f = pruneBlank(input);
   const v = f.v; const L = f.lists;
   const puja = category === 'puja_committee';
@@ -461,3 +462,10 @@ export function mergeDraft(base: IntakeForm, saved: IntakeForm): IntakeForm {
 
 /** Does the form hold anything the Admin typed? Used to decide whether a draft is worth keeping. */
 export const hasContent = (f: IntakeForm) => Object.entries(f.v).some(([k, x]) => k !== 'primaryColor' && k !== 'accentColor' && Boolean(x)) || LIST_KEYS.some((k) => f.lists[k].length > 0);
+
+/** Requirements from the intake, plus any custom sections ("Anything else to show?") the client added. */
+export function buildRequirements(input: IntakeForm, category: CulturalCategory): ClientRequirements {
+  const r = buildBaseRequirements(input, category);
+  const custom = entriesToCustomSections(input.lists.custom);
+  return custom.length ? { ...r, customSections: custom } : r;
+}

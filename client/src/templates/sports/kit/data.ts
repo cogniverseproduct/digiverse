@@ -3,6 +3,9 @@ import type {
   SportsFixture, SportsPlayer, SportsStaffMember, SportsTeam, SportsTournamentMatch, SportType
 } from '../../../types/sports';
 import { crestUri, art, type SportsPaletteName } from './art';
+import { readLayout, hideGroups, type ContentLayout } from '../../shared/integration/layout';
+import { readCustomSections, type CustomSection } from '../../shared/integration/custom';
+import { SPORTS_HIDE } from './hide';
 
 /**
  * Turns SportsWebsiteData (many optional datasets) into one stable shape every Sports template reads.
@@ -26,7 +29,7 @@ export interface NStage { id: string; name: string; type: string; status: string
 export interface NNews { id: string; title: string; summary?: string; content?: string; date: Date | null; image?: string; category?: string; author?: string }
 export interface NSponsor { id: string; name: string; level?: string; url?: string; logo?: string; description?: string }
 export interface NPhoto { id: string; src: string; caption: string; category: string }
-export interface NVideo { id: string; embed: string; thumb: string; title: string }
+export interface NVideo { id: string; embed: string; thumb: string; title: string; kind: 'video' | 'playlist' | 'drive' }
 export interface NProgramme { id: string; title: string; sport: string; ageGroup: string; duration: string; description: string; fee?: string; highlights: string[]; coach?: string }
 export interface NBatch { id: string; name: string; programme?: string; ageGroup: string; days: string[]; start: string; end: string; venue: string; coach?: string; capacity?: number }
 export interface NFacility { id: string; name: string; description?: string; image?: string }
@@ -40,7 +43,7 @@ export interface NormalizedSports {
   sport: string; sports: string[]; founded?: number; homeGround?: string; location?: string;
   logo: string; hasLogo: boolean; cover: string; hasCover: boolean;
   brand: { primary?: string; accent?: string };
-  email?: string; phone?: string; address?: string; whatsapp?: string; socials: NSocial[];
+  email?: string; phone?: string; address?: string; whatsapp?: string; contactPerson?: string; socials: NSocial[];
   mission?: string; vision?: string; values: string[]; history?: string; timeline: { year: string; title: string; description?: string }[];
   clubAchievements: string[];
   teams: NTeam[]; players: NPlayer[]; staff: NStaff[];
@@ -59,6 +62,9 @@ export interface NormalizedSports {
     achievements: boolean; testimonials: boolean; rules: boolean; venues: boolean; about: boolean; history: boolean; contact: boolean; tournament: boolean;
   };
   isDemo: boolean;
+  /** Admin section visibility and order, and the client's own extra sections (shown as generated sections). */
+  layout: ContentLayout;
+  custom: CustomSection[];
 }
 
 const SPORT_LABELS: Record<SportType, string> = {
@@ -88,6 +94,12 @@ export const fmtDate = (d: Date | null, opts: Intl.DateTimeFormatOptions = { day
 export const fmtTime = (d: Date | null): string => (d && /T\d{2}:\d{2}/.test(d.toISOString()) ? d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '');
 export const fmtDay = (d: Date | null): string => fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' });
 
+/** The list id of a YouTube playlist link. */
+export function playlistId(url: string): string | null {
+  const m = url.match(/[?&]list=([\w-]{10,})/);
+  return m && /youtube\.com|youtu\.be/.test(url) ? m[1] : null;
+}
+
 export function youtubeId(url: string): string | null {
   const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/);
   return m ? m[1] : null;
@@ -102,6 +114,8 @@ const initialsOf = (name: string): string => {
 export interface SportsNormalizeOptions {
   /** Style of generated artwork when the client has not supplied images. */
   art?: SportsPaletteName;
+  /** Keep groups the Admin hid (the Content Manager's coverage view needs the full data). */
+  ignoreLayout?: boolean;
   coverKind?: Parameters<typeof art>[0];
 }
 
@@ -131,6 +145,7 @@ export function normalizeSports(props: SportsTemplateProps, opts: SportsNormaliz
   const email = toStr(requirements?.contactEmail) || undefined;
   const phone = toStr(requirements?.contactPhone) || undefined;
   const address = toStr(requirements?.address) || toStr(club?.headquarters) || undefined;
+  const contactPerson = toStr(requirements?.contactPerson) || undefined;
 
   // ---- squads
   const playersRaw = arr(sportsData?.players);
@@ -213,13 +228,21 @@ export function normalizeSports(props: SportsTemplateProps, opts: SportsNormaliz
   arr(website?.galleryPhotos).forEach((g) => addPhoto(g.url, g.title || '', g.category || 'Gallery'));
   arr(website?.additionalBrandingImages).forEach((u, i) => addPhoto(u, `${name} ${i + 1}`, 'Gallery'));
   const videos: NVideo[] = [];
+  const addVideo = (v: NVideo) => { if (!videos.some((x) => x.embed === v.embed)) videos.push(v); };
   arr(requirements?.youtubeUrls).forEach((u, i) => {
     const vid = youtubeId(u);
-    if (vid) videos.push({ id: `v-${i}`, embed: `https://www.youtube-nocookie.com/embed/${vid}`, thumb: `https://img.youtube.com/vi/${vid}/hqdefault.jpg`, title: `Video ${videos.length + 1}` });
+    if (vid) addVideo({ id: `v-${i}`, embed: `https://www.youtube-nocookie.com/embed/${vid}`, thumb: `https://img.youtube.com/vi/${vid}/hqdefault.jpg`, title: `Video ${videos.length + 1}`, kind: 'video' });
+  });
+  arr(requirements?.youtubePlaylistUrls).forEach((u, i) => {
+    const list = playlistId(u);
+    if (list) addVideo({ id: `pl-${i}`, embed: `https://www.youtube-nocookie.com/embed/videoseries?list=${list}`, thumb: '', title: `Playlist ${i + 1}`, kind: 'playlist' });
   });
   arr(website?.featuredVideos).forEach((v) => {
-    if (v.provider === 'google_drive' || !v.embedUrl || videos.some((x) => x.embed === v.embedUrl)) return;
-    videos.push({ id: v.id, embed: v.embedUrl, thumb: v.thumbnailUrl || (v.videoId ? `https://img.youtube.com/vi/${v.videoId}/hqdefault.jpg` : ''), title: v.title });
+    if (!v.embedUrl || !/^https:\/\//.test(v.embedUrl)) return;
+    const playlist = /videoseries\?list=([\w-]+)/.exec(v.embedUrl)?.[1];
+    const embed = playlist ? `https://www.youtube-nocookie.com/embed/videoseries?list=${playlist}` : v.embedUrl;
+    const kind: NVideo['kind'] = v.provider === 'google_drive' ? 'drive' : playlist ? 'playlist' : 'video';
+    addVideo({ id: v.id, embed, thumb: v.thumbnailUrl || (kind === 'video' && v.videoId ? `https://img.youtube.com/vi/${v.videoId}/hqdefault.jpg` : ''), title: v.title, kind });
   });
 
   // ---- academy
@@ -260,13 +283,13 @@ export function normalizeSports(props: SportsTemplateProps, opts: SportsNormaliz
 
   const shortName = name.length > 22 ? initials : name;
   const description = toStr(club?.description) || toStr(requirements?.aboutText);
-  return {
+  const view: NormalizedSports = {
     name, shortName, initials, nickname: club?.nickname, tagline: toStr(club?.tagline) || toStr(requirements?.tagline), description,
     sport: sportList[0] || '', sports: sportList, founded: club?.foundedYear, homeGround: club?.homeGround, location: toStr(club?.headquarters) || undefined,
     logo: logoUrl || crestUri(initials, primary || '#1F3A8A', accent || '#F5C542'), hasLogo: Boolean(logoUrl),
     cover: coverUrl || art(opts.coverKind || 'stadium', name, palette), hasCover: Boolean(coverUrl),
     brand: { primary, accent },
-    email, phone, address, whatsapp, socials,
+    email, phone, address, whatsapp, contactPerson, socials,
     mission: club?.mission, vision: club?.vision, values: arr(club?.values), history: club?.history, timeline: arr(club?.historyTimeline), clubAchievements: arr(club?.achievements),
     teams, players, staff, fixtures, results, live, next, standings: standingGroups[0]?.rows || [], standingGroups, competitions, stages, news, sponsors, photos, videos,
     programmes, batches, facilities, ageGroups, admission, philosophy: ai?.philosophy, achievements, testimonials, tournament, rules, venues, stats,
@@ -277,11 +300,14 @@ export function normalizeSports(props: SportsTemplateProps, opts: SportsNormaliz
       admission: Boolean(admission.process || admission.eligibility || admission.feeSummary || admission.documents.length || admission.trialInfo || admission.intakeDates),
       achievements: achievements.length > 0, testimonials: testimonials.length > 0, rules: rules.length > 0, venues: venues.length > 0,
       about: Boolean(description), history: Boolean(club?.history || arr(club?.historyTimeline).length || club?.mission || club?.vision),
-      contact: Boolean(email || phone || address || socials.length || whatsapp),
+      contact: Boolean(email || phone || address || socials.length || whatsapp || contactPerson),
       tournament: Boolean(tournament.format || tournament.start || tournament.location || tournament.registrationInfo || tournament.prizeInfo)
     },
-    isDemo: Boolean(props.isDemo)
+    isDemo: Boolean(props.isDemo),
+    layout: readLayout(props),
+    custom: readCustomSections(props),
   };
+  return opts.ignoreLayout ? view : hideGroups(view, view.layout, SPORTS_HIDE);
 }
 
 /** Groups batches by weekday for timetable layouts. */

@@ -7,9 +7,11 @@ import { CulturalTemplateLibrary } from '../templates/CulturalTemplateLibrary';
 import GalleryAndVideoSection from '../media/GalleryAndVideoSection';
 import { AddButton, EntryCard, FieldShell, ImageInput, Section, StepHeading, TextArea, TextField, inputCls } from '../portfolio-intake/ui';
 import {
-  CATEGORY_LABEL, MEDIA_KEYS, STEPS, blankDay, blankRitual, errKey, pruneBlank, validateAll,
+  CATEGORY_LABEL, MEDIA_KEYS, STEPS, blankDay, blankRitual, errKey, pruneBlank, validateAll, buildRequirements,
   type Entry, type FieldErrors, type FieldSpec, type IntakeForm, type ListKey, type SectionSpec
 } from './model';
+import { culturalCoverage } from './coverage';
+import { CoverageSummary } from '../CoverageSummary';
 
 export interface StepCtx {
   form: IntakeForm;
@@ -196,7 +198,7 @@ const TemplateSection: React.FC<{ ctx: StepCtx }> = ({ ctx }) => {
 
 const LIST_NAMES: Record<ListKey, string> = {
   leadership: 'committee members', activities: 'programmes', events: 'events', news: 'announcements', sponsors: 'sponsors', gallery: 'photos', membershipTypes: 'membership types',
-  days: 'schedule days', themeImages: 'theme photographs', pastThemes: 'previous themes', causes: 'donation causes'
+  days: 'schedule days', themeImages: 'theme photographs', pastThemes: 'previous themes', causes: 'donation causes', custom: 'custom sections'
 };
 const CATEGORY_LISTS: Record<CulturalCategory, ListKey[]> = {
   cultural_society: ['leadership', 'activities', 'events', 'gallery', 'news', 'sponsors', 'membershipTypes'],
@@ -211,8 +213,11 @@ const ReviewSection: React.FC<{ ctx: StepCtx }> = ({ ctx }) => {
   const shown = lists.filter((k) => clean.lists[k].length > 0);
   const hidden = lists.filter((k) => clean.lists[k].length === 0);
   const v = clean.v;
+  // Native vs generated sections for the selected design, from the same normaliser, adapter and section list the renderer uses.
+  const coverage = useMemo(() => { try { return culturalCoverage(buildRequirements(ctx.form, ctx.category)); } catch { return null; } }, [ctx.form, ctx.category]);
   return (
     <div className="space-y-6">
+      {coverage && <CoverageSummary templateName={ctx.form.template.templateName || 'This design'} native={coverage.native} injected={coverage.injected} />}
       {problems.length > 0 ? (
         <div role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 p-4">
           <p className="flex items-center gap-2 text-sm font-bold text-amber-900"><AlertTriangle className="h-4 w-4" />Fix these before creating the website</p>

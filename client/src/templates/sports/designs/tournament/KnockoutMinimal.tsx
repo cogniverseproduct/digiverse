@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, fmtDay, fmtRange, fmtTime, normalizeSports, scoreText } from '../../kit/data';
 import { Bracket, DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, StandingsTable, mapsUrl, scrollToId, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap';
 const SANS = 'Inter, system-ui, sans-serif';
@@ -13,7 +15,9 @@ export const KnockoutMinimal: React.FC<SportsTemplateProps> = (props) => {
   const red = d.brand.accent || '#C21F3A';
   const t = d.tournament;
   const [lb, setLb] = useState<number | null>(null);
-  const nav = ([d.has.bracket && ['Bracket', 'km-bracket'], (d.has.fixtures || d.has.results) && ['Matches', 'km-matches'], d.has.standings && ['Groups', 'km-groups'], (d.has.rules || d.has.venues) && ['Info', 'km-info'], ['Contact', 'km-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([d.has.bracket && ['Bracket', 'km-bracket'], (d.has.fixtures || d.has.results) && ['Matches', 'km-matches'], d.has.standings && ['Groups', 'km-groups'], (d.has.rules || d.has.venues) && ['Info', 'km-info'], ['Contact', 'km-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'knockout-minimal', { head: SANS, body: SANS, bg: '#FFFFFF', fg: '#171717', primary: d.brand.primary || '#111111', accent: red, surface: '#FAFAFA', shape: { radius: '0px', card: 'ruled', rule: 'thick', headingWeight: 800, headingSize: 2.25, headingTracking: '-0.03em', eyebrow: 'caps', alternate: false } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const label = 'text-[11px] font-bold uppercase tracking-[0.25em] text-neutral-500';
 
   return (
@@ -51,6 +55,7 @@ export const KnockoutMinimal: React.FC<SportsTemplateProps> = (props) => {
       {d.has.gallery && <section className="mx-auto max-w-6xl px-6 pb-20"><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden"><SmartImg src={p.src} seed={p.id} kind="pitch" palette="mono" alt={p.caption} className="aspect-square w-full object-cover transition duration-500 hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
       {d.has.sponsors && <section aria-label="Partners" className="border-y border-neutral-200 py-8"><ul className="mx-auto flex max-w-6xl flex-wrap justify-center gap-x-12 gap-y-3 px-6 text-lg font-bold text-neutral-400">{d.sponsors.map((s) => <li key={s.id}>{s.name}</li>)}</ul></section>}
 
+      {sup.node}
       <section id="km-contact" className="scroll-mt-16 mx-auto grid max-w-6xl gap-12 px-6 py-20 lg:grid-cols-2">
         <div><h2 className="text-3xl font-extrabold tracking-tight">Contact</h2><div className="mt-5 space-y-2">{d.address && <p><a href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer" className="underline decoration-neutral-300 underline-offset-4">{d.address}</a></p>}{d.email && <p><a href={`mailto:${d.email}`} className="underline decoration-neutral-300 underline-offset-4">{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 border-2 border-neutral-900 px-4 py-2 text-sm font-semibold hover:bg-neutral-900 hover:text-white" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} buttonStyle={{ background: red }} cls={{ input: 'w-full border-b-2 border-neutral-300 bg-transparent px-0 py-3 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none', button: 'px-8 py-3 text-sm font-bold text-white', note: 'text-sm text-neutral-600' }} />

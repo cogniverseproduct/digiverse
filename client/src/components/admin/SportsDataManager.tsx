@@ -228,7 +228,7 @@ export const SportsDataManager: React.FC<SportsDataManagerProps> = ({
       case 'batches': return sportsData.trainingBatches || [];
       case 'sponsors': return sportsData.sponsors;
       case 'news': return sportsData.news;
-      case 'gallery': return sportsData.pages;
+      case 'gallery': return sportsData.gallery || [];
       case 'enquiries': return { membership: true, admission: true, hotline: project.requirements.contactPhone };
       case 'pages': return sportsData.pages;
       case 'seo': return sportsData.seoInfo || {};

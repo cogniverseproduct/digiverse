@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { ArrowUpRight, Download, ExternalLink, GitBranch, Mail, MapPin, Send, Terminal } from 'lucide-react';
 import type { PortfolioTemplateProps } from '../types';
 import { normalizePortfolio } from '../kit/data';
-import { BackgroundBlock, PfReveal, SmartImg, SocialRow, scrollToId, useActiveSection, useFonts, useMailtoForm } from '../kit/ui';
+import { PfReveal, SmartImg, SocialRow, scrollToId, useActiveSection, useFonts, useMailtoForm } from '../kit/ui';
+import { usePortfolioSupplements } from '../kit/supplements';
+import { withSupplementNav } from '../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap';
 const MONO = '"JetBrains Mono", ui-monospace, Menlo, monospace';
@@ -18,7 +20,7 @@ export const EngineerBlueprint: React.FC<PortfolioTemplateProps> = (props) => {
   const [open, setOpen] = useState<string | null>(null);
   const { sent, submit } = useMailtoForm(d.email, `Portfolio enquiry for ${d.name}`);
 
-  const sections = [
+  const sectionsBase = [
     { id: 'eb-top', label: 'intro', show: true },
     { id: 'eb-about', label: 'about', show: !!d.bio },
     { id: 'eb-stack', label: 'stack', show: d.has.skills },
@@ -27,6 +29,10 @@ export const EngineerBlueprint: React.FC<PortfolioTemplateProps> = (props) => {
     { id: 'eb-credentials', label: 'credentials', show: d.has.education || d.has.publications },
     { id: 'eb-contact', label: 'contact', show: true }
   ].filter((s) => s.show);
+
+  const sup = usePortfolioSupplements(d, 'engineer-blueprint', { head: HEAD, body: 'Inter, system-ui, sans-serif', bg: '#070B16', fg: '#D6E2FF', primary: '#3DD6A5', accent: '#3DD6A5', surface: '#0D1426', onPrimary: '#070B16', shape: { radius: '0.75rem', card: 'outline', headingWeight: 600, headingSize: 2, eyebrow: 'mono', mono: MONO, alternate: false, width: '100%' } });
+
+  const sections = withSupplementNav(sectionsBase.map((x) => [x.label, x.id] as [string, string]), sup.nav).map(([l, id]) => ({ id, label: sectionsBase.some((x) => x.id === id) ? l : l.toLowerCase(), show: true }));
   const active = useActiveSection(sections.map((s) => s.id));
 
   const stats = [
@@ -207,7 +213,7 @@ export const EngineerBlueprint: React.FC<PortfolioTemplateProps> = (props) => {
           )}
 
           {/* Contact */}
-          <BackgroundBlock d={d} id="eb-background" theme={{ text: '#FFFFFF', muted: '#7F90B8', border: '#1B2744', accent: '#3DD6A5', font: HEAD }} show={{ education: false }} className="!px-0" />
+          {sup.node}
 
           <section id="eb-contact" className="scroll-mt-24 border-t border-[#1B2744] py-16">
             <SectionHead n={String(sections.length - 1).padStart(2, '0')} title="Contact" />

@@ -29,7 +29,7 @@ async function call(method: string, route: string, body?: unknown, token?: strin
 
 const metaFor = (id: string) => {
   const t = getNgoTemplateList().find((x) => x.id === id)!;
-  return { templateId: t.id, templateVersion: t.source.commit, templateName: t.name, websiteCategory: t.archetype, selectedAt: new Date().toISOString() };
+  return { templateId: t.id, templateVersion: t.version, templateName: t.name, websiteCategory: t.archetype, selectedAt: new Date().toISOString() };
 };
 
 /** Requirements exactly as the intake wizard builds them, with a small amount of fictional content. */
@@ -180,6 +180,34 @@ describe('Social & NGO engine: validation, retired donation endpoint, media', ()
     assert.equal(published.status, 200, published.text);
     assert.equal(published.data.deployment.status, 'ready');
     assert.equal((await call('POST', `/api/projects/${id}/approve`, { approvedBy: 'Rep' }, adminToken)).status, 404, 'the approval route was removed');
+  });
+
+  test('a retired first-library id is accepted, kept strict, and its public site carries no bank, UPI or tax details', async () => {
+    const r = requirementsFor('grassroots_ngo', 'field-notebook', 'E2E Retired NGO') as any;
+    r.selectedTemplate = { ...metaFor('field-notebook'), templateId: 'grassroots-folder-tabs', templateName: 'Folder Tabs (retired)' };
+    r.ngoData = {
+      ...r.ngoData,
+      profile: { ...r.ngoData.profile, taxExemptionNotice: 'Section 80G' },
+      donationModel: { headline: 'Donate', donationTiers: [{ id: 't', amount: 100 }], taxDeductible: true, directTransferDetails: { bankName: 'Some Bank', accountNumber: '123456', upiId: 'give@sample' } }
+    };
+    const created = await call('POST', '/api/projects', { requirements: r }, adminToken);
+    assert.equal(created.status, 201, created.text);
+    const id = created.data.project.id;
+    assert.equal(created.data.project.requirements.selectedTemplate.templateId, 'grassroots-folder-tabs', 'the stored id is never rewritten');
+
+    const gen = await call('POST', `/api/projects/${id}/generate`, {}, adminToken);
+    assert.equal(gen.status, 200, gen.text);
+    const site = gen.data.project.generatedWebsite;
+    assert.ok(!JSON.stringify(site.ngoData).match(/Some Bank|give@sample|123456|Section 80G/), 'strict library path strips payment details from the generated site');
+    assert.equal(site.ngoData.donationModel.donationTiers.length, 0);
+    assert.equal(site.ngoData.profile.contactEmail, 'hello@e2e-ngo.example');
+    const published = await call('POST', `/api/projects/${id}/publish`, { siteSlug: 'e2e-ngo-retired-id' }, adminToken);
+    assert.equal(published.status, 200, published.text);
+    const live = await call('GET', '/api/live/e2e-ngo-retired-id');
+    assert.equal(live.status, 200, live.text);
+    assert.equal(live.data.generatedWebsite.selectedTemplate.templateId, 'grassroots-folder-tabs');
+    assert.equal(live.data.generatedWebsite.ngoData.profile.name, 'E2E Retired NGO');
+    assert.ok(!live.text.match(/Some Bank|give@sample|123456|Section 80G|accountNumber|upiId/), 'no payment details on the public site');
   });
 
   test('the donation pledge endpoint is retired: 410 and nothing is stored', async () => {

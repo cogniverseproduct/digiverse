@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import type { SportsTemplateProps } from '../../types';
 import { fmtDate, fmtTime, normalizeSports } from '../../kit/data';
 import { DemoBadge, EnquiryForm, Lightbox, SmartImg, SocialRow, SpReveal, StandingsTable, mapsUrl, scrollToId, useSportsFonts } from '../../kit/ui';
+import { useSportsSupplements } from '../../kit/supplements';
+import { withSupplementNav } from '../../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Work+Sans:wght@300;400;500;600&display=swap';
 const SERIF = '"Cormorant Garamond", Georgia, serif';
@@ -17,7 +19,9 @@ export const WillowAndWicket: React.FC<SportsTemplateProps> = (props) => {
   const [side, setSide] = useState(d.teams[0]?.id || '');
   const sideTeam = d.teams.find((t) => t.id === side);
   const sheet = d.players.filter((p) => !side || p.teamId === side);
-  const nav = ([(d.has.fixtures || d.has.results) && ['Fixtures', 'ww-matches'], d.has.teams && ['The Sides', 'ww-sides'], d.has.players && ['Averages', 'ww-avg'], d.has.standings && ['League', 'ww-table'], d.has.history && ['History', 'ww-history'], d.has.news && ['News', 'ww-news'], ['Contact', 'ww-contact']].filter(Boolean) as [string, string][]);
+  const navBase = ([(d.has.fixtures || d.has.results) && ['Fixtures', 'ww-matches'], d.has.teams && ['The Sides', 'ww-sides'], d.has.players && ['Averages', 'ww-avg'], d.has.standings && ['League', 'ww-table'], d.has.history && ['History', 'ww-history'], d.has.news && ['News', 'ww-news'], ['Contact', 'ww-contact']].filter(Boolean) as [string, string][]);
+  const sup = useSportsSupplements(d, 'willow-and-wicket', { head: SERIF, body: SANS, bg: '#F5F1E8', fg: '#1F2A1B', primary: green, accent: brass, surface: '#EDE6D6', shape: { radius: '0px', card: 'ruled', rule: 'hairline', headingWeight: 700, headingSize: 2.5, eyebrow: 'italic', alternate: true } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const h2 = 'text-4xl font-semibold sm:text-5xl';
   const kicker = 'text-[11px] font-semibold uppercase tracking-[0.3em]';
 
@@ -90,6 +94,7 @@ export const WillowAndWicket: React.FC<SportsTemplateProps> = (props) => {
       {d.has.gallery && <section className="mx-auto max-w-6xl px-5 pb-20"><ul className="grid grid-cols-2 gap-3 md:grid-cols-4">{d.photos.slice(0, 8).map((p, i) => <li key={p.id}><button type="button" onClick={() => setLb(i)} aria-label={`Open photo ${i + 1}`} className="block w-full overflow-hidden border-4 border-white shadow"><SmartImg src={p.src} seed={p.id} kind="cricket" palette="paper" alt={p.caption} className="aspect-[4/3] w-full object-cover transition hover:scale-105" /></button></li>)}</ul><Lightbox items={d.photos} index={lb} onClose={() => setLb(null)} onIndex={setLb} /></section>}
       {d.has.sponsors && <section aria-label="Sponsors" className="border-y border-[#1F2A1B]/15 py-8 text-center"><p className={`${kicker} mb-4`} style={{ color: brass }}>With thanks to our sponsors</p><ul className="mx-auto flex max-w-5xl flex-wrap justify-center gap-x-10 gap-y-3 px-5 text-xl" style={{ fontFamily: SERIF }}>{d.sponsors.map((s) => <li key={s.id}>{s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer" className="hover:underline">{s.name}</a> : s.name}</li>)}</ul></section>}
 
+      {sup.node}
       <section id="ww-contact" className="scroll-mt-4 mx-auto grid max-w-6xl gap-10 px-5 py-20 lg:grid-cols-2">
         <div><p className={kicker} style={{ color: brass }}>Contact the secretary</p><h2 className={h2} style={{ fontFamily: SERIF }}>Find us</h2><div className="mt-5 space-y-1.5">{d.homeGround && <p className="text-lg" style={{ fontFamily: SERIF }}>{d.homeGround}</p>}{d.address && <p><a className="underline" href={mapsUrl(d.address)} target="_blank" rel="noopener noreferrer">{d.address}</a></p>}{d.email && <p><a className="underline" href={`mailto:${d.email}`}>{d.email}</a></p>}{d.phone && <p>{d.phone}</p>}</div>{d.socials.length > 0 && <SocialRow socials={d.socials} showLabel className="mt-5" itemClass="inline-flex items-center gap-2 border border-[#1F2A1B]/30 px-3 py-1.5 text-xs uppercase tracking-widest hover:bg-white" />}</div>
         <EnquiryForm email={d.email} subjectPrefix={`${d.name} enquiry`} buttonStyle={{ background: green }} cls={{ input: 'w-full border border-[#1F2A1B]/30 bg-white/70 px-4 py-3 text-sm focus:border-[#14532D] focus:outline-none', button: 'px-7 py-3 text-xs font-semibold uppercase tracking-[0.25em] text-white', note: 'text-sm opacity-70' }} />

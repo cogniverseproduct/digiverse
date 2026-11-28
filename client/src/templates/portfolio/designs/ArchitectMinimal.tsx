@@ -2,7 +2,9 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import type { PortfolioTemplateProps } from '../types';
 import { normalizePortfolio } from '../kit/data';
-import { BackgroundBlock, Lightbox, PfReveal, SmartImg, SocialRow, mailto, scrollToId, useFonts } from '../kit/ui';
+import { Lightbox, PfReveal, SmartImg, SocialRow, mailto, scrollToId, useFonts } from '../kit/ui';
+import { usePortfolioSupplements } from '../kit/supplements';
+import { withSupplementNav } from '../../shared/integration/native';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600&family=Barlow:wght@300;400;500&display=swap';
 const COND = '"Barlow Condensed", "Barlow", sans-serif';
@@ -20,7 +22,9 @@ export const ArchitectMinimal: React.FC<PortfolioTemplateProps> = (props) => {
   const [cmp, setCmp] = useState(50);
   const cmpRef = useRef<HTMLDivElement>(null);
   const rule = 'border-[#111]/15';
-  const nav = [d.has.projects && ['Projects', 'am-projects'], d.bio && ['Studio', 'am-studio'], d.has.skills && ['Services', 'am-services'], d.has.experience && ['Journal', 'am-journal'], ['Contact', 'am-contact']].filter(Boolean) as [string, string][];
+  const navBase = [d.has.projects && ['Projects', 'am-projects'], d.bio && ['Studio', 'am-studio'], d.has.skills && ['Services', 'am-services'], d.has.experience && ['Journal', 'am-journal'], ['Contact', 'am-contact']].filter(Boolean) as [string, string][];
+  const sup = usePortfolioSupplements(d, 'architect-minimal', { head: COND, body: SANS, bg: '#FFFFFF', fg: '#111111', primary: '#111111', accent: '#111111', surface: '#F5F5F5', shape: { radius: '0px', card: 'ruled', rule: 'hairline', headingCase: 'uppercase', headingWeight: 500, headingTracking: '0.04em', headingSize: 2.5, eyebrow: 'caps', alternate: false } });
+  const nav = withSupplementNav(navBase, sup.nav);
   const first = d.projects[0];
   const second = d.projects[1] || first;
   const preview = d.projects[hover] || first;
@@ -121,7 +125,7 @@ export const ArchitectMinimal: React.FC<PortfolioTemplateProps> = (props) => {
         )}
 
         {/* Contact */}
-        <BackgroundBlock d={d} id="am-background" theme={{ text: '#111', muted: 'rgba(17,17,17,.55)', border: 'rgba(17,17,17,.12)', accent: '#111', font: COND }} />
+        {sup.node}
 
         <section id="am-contact" className="scroll-mt-20 bg-[#111] px-5 py-28 text-white sm:px-10">
           <PfReveal><p className="text-[12px] uppercase tracking-[0.4em] text-white/50">{d.available ? d.availabilityLabel : 'Enquiries'}</p></PfReveal>

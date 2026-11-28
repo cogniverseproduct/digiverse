@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Menu, Play, X } from 'lucide-react';
+import { ChevronDown, Menu, Play, X } from 'lucide-react';
+import { withSupplementNav } from '../../shared/integration/native';
 import { art, type CulturalArtKind, type CulturalPaletteName } from './art';
 import type { CDay, CDonation, CGuide, CMembership, CPhoto, CSponsor, CVideo } from './data';
 import {
@@ -25,37 +26,60 @@ export const DemoBadge: React.FC<{ show?: boolean }> = ({ show }) => show ? (
 
 export interface NavCls { bar: string; inner?: string; link: string; active: string; mobileBtn?: string; mobilePanel: string; cta?: string }
 
-/** Sticky navigation with scroll-spy and an accessible mobile menu. */
-export const Nav: React.FC<{ brand: React.ReactNode; items: [string, string][]; cls: NavCls; cta?: [string, string]; rightSlot?: React.ReactNode }> = ({ brand, items, cls, cta, rightSlot }) => {
+/**
+ * Sticky navigation with scroll-spy and an accessible mobile menu. `more` holds the entries of generated sections: on desktop they
+ * sit in a "More" menu (before the contact entry) so the design's own bar keeps its layout; on mobile they join the list.
+ */
+export const Nav: React.FC<{ brand: React.ReactNode; items: [string, string][]; more?: ReadonlyArray<readonly [string, string]>; cls: NavCls; cta?: [string, string]; rightSlot?: React.ReactNode }> = ({ brand, items, more = [], cls, cta, rightSlot }) => {
   const [open, setOpen] = useState(false);
-  const active = useActiveSection(items.map((i) => i[1]));
+  const [moreOpen, setMoreOpen] = useState(false);
+  const all = withSupplementNav(items, more);
+  const active = useActiveSection(all.map((i) => i[1]));
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    if (!open && !moreOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); setMoreOpen(false); } };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
-  const go = (id: string) => { setOpen(false); scrollToId(id); };
+  }, [open, moreOpen]);
+  const go = (id: string) => { setOpen(false); setMoreOpen(false); scrollToId(id); };
+  const at = items.findIndex(([label, id]) => /contact|get in touch|enquir/i.test(label) || /contact/i.test(id));
+  const cut = at < 0 ? items.length : at;
+  const link = ([label, id]: readonly [string, string]) => (
+    <li key={id}><button type="button" onClick={() => go(id)} aria-current={active === id ? 'true' : undefined} className={`${cls.link} ${active === id ? cls.active : ''}`}>{label}</button></li>
+  );
+  const moreActive = more.some(([, id]) => id === active);
+  // A long bar (the design's entries plus "More") switches to the menu button below the xl breakpoint instead of lg.
+  const long = items.length + (more.length ? 1 : 0) > 7;
+  const bp = long ? { desk: 'hidden xl:block', mob: 'xl:hidden' } : { desk: 'hidden lg:block', mob: 'lg:hidden' };
   return (
     <header className={cls.bar}>
       <div className={cls.inner || 'mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3'}>
         {brand}
-        <nav aria-label="Primary" className="hidden lg:block">
+        <nav aria-label="Primary" className={bp.desk}>
           <ul className="flex items-center gap-1">
-            {items.map(([label, id]) => (
-              <li key={id}><button type="button" onClick={() => go(id)} aria-current={active === id ? 'true' : undefined} className={`${cls.link} ${active === id ? cls.active : ''}`}>{label}</button></li>
-            ))}
+            {items.slice(0, cut).map(link)}
+            {more.length > 0 && (
+              <li className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setMoreOpen(false); }}>
+                <button type="button" aria-expanded={moreOpen} aria-haspopup="true" onClick={() => setMoreOpen((o) => !o)} className={`inline-flex items-center gap-1 ${cls.link} ${moreActive ? cls.active : ''}`}>More<ChevronDown aria-hidden className="h-3.5 w-3.5" /></button>
+                {moreOpen && (
+                  <ul className={`absolute right-0 top-full z-50 mt-2 max-h-[70vh] min-w-[14rem] overflow-y-auto rounded-lg py-1 shadow-xl ring-1 ring-black/10 ${cls.mobilePanel}`}>
+                    {more.map(([label, id]) => <li key={id}><button type="button" onClick={() => go(id)} aria-current={active === id ? 'true' : undefined} className="block w-full px-4 py-2.5 text-left text-sm hover:underline">{label}</button></li>)}
+                  </ul>
+                )}
+              </li>
+            )}
+            {items.slice(cut).map(link)}
           </ul>
         </nav>
         <div className="flex items-center gap-2">
           {rightSlot}
           {cta && <button type="button" onClick={() => go(cta[1])} className={`hidden sm:inline-flex ${cls.cta || ''}`}>{cta[0]}</button>}
-          <button type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen((o) => !o)} className={`lg:hidden ${cls.mobileBtn || 'rounded-md p-2'}`}>{open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}</button>
+          <button type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen((o) => !o)} className={`${bp.mob} ${cls.mobileBtn || 'rounded-md p-2'}`}>{open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}</button>
         </div>
       </div>
       {open && (
-        <nav aria-label="Mobile" className={`lg:hidden ${cls.mobilePanel}`}>
-          <ul>{items.map(([label, id]) => <li key={id}><button type="button" onClick={() => go(id)} className="block w-full px-5 py-3 text-left">{label}</button></li>)}{cta && <li><button type="button" onClick={() => go(cta[1])} className="block w-full px-5 py-3 text-left font-semibold">{cta[0]}</button></li>}</ul>
+        <nav aria-label="Mobile" className={`${bp.mob} ${cls.mobilePanel}`}>
+          <ul>{all.map(([label, id]) => <li key={id}><button type="button" onClick={() => go(id)} className="block w-full px-5 py-3 text-left">{label}</button></li>)}{cta && <li><button type="button" onClick={() => go(cta[1])} className="block w-full px-5 py-3 text-left font-semibold">{cta[0]}</button></li>}</ul>
         </nav>
       )}
     </header>
@@ -103,7 +127,8 @@ export const DayTabs: React.FC<{ days: CDay[]; cls: DayCls; layout?: 'tabs' | 's
       <div role="tablist" aria-label="Festival days" className={cls.tabs}>
         {days.map((d, k) => <button key={d.id} role="tab" type="button" aria-selected={k === i} onClick={() => setI(k)} className={`${cls.tab} ${k === i ? cls.tabOn : ''}`}>{d.name}</button>)}
       </div>
-      <div role="tabpanel">{body(day)}</div>
+      {/* Every day stays in the document (inactive panels are hidden), so the full schedule is available to search engines and readers. */}
+      {days.map((dd) => <div key={dd.id} role="tabpanel" hidden={dd !== day}>{body(dd)}</div>)}
     </div>
   );
 };
@@ -120,7 +145,7 @@ export const VideoGrid: React.FC<{ videos: CVideo[]; cls?: { grid?: string; card
             {playing === v.id ? (
               <iframe title={v.title} src={`${v.embed}${v.embed.includes('?') ? '&' : '?'}autoplay=1`} allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full border-0" />
             ) : (
-              <button type="button" onClick={() => setPlaying(v.id)} aria-label={`Play ${v.title}`} className="group absolute inset-0 block w-full">
+              <button type="button" onClick={() => setPlaying(v.id)} aria-label={`Play ${v.title}`} data-embed={v.embed} className="group absolute inset-0 block w-full">
                 {v.thumb ? <img src={v.thumb} alt="" loading="lazy" className="h-full w-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} /> : null}
                 <span className={cls.play || 'absolute left-1/2 top-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-black shadow-lg transition group-hover:scale-105'}><Play className="h-6 w-6" /></span>
               </button>

@@ -5,6 +5,7 @@ import type {
 } from '../../../types/event';
 import type { EventCategoryId } from '../../../templates/event/ids';
 import { EVENT_CATEGORY_LABELS } from '../../../templates/event/ids';
+import { CUSTOM_SECTION_FIELDS, CUSTOM_SECTION_TITLE, CUSTOM_SECTION_HINT, customItemLabel, entriesToCustomSections } from '../wizard/customSectionsIntake';
 
 /* ------------------------------------------------------------------ form shape */
 
@@ -13,9 +14,9 @@ export interface Entry { id: string; [key: string]: string | string[] | Entry[] 
 
 export type ListKey =
   | 'speakers' | 'sessions' | 'tickets' | 'sponsors' | 'faqs' | 'gallery' | 'exhibitors' | 'awards'
-  | 'milestones' | 'itinerary' | 'hotels' | 'registry' | 'highlights' | 'specs';
+  | 'milestones' | 'itinerary' | 'hotels' | 'registry' | 'highlights' | 'specs' | 'custom';
 export const LIST_KEYS: ListKey[] = [
-  'speakers', 'sessions', 'tickets', 'sponsors', 'faqs', 'gallery', 'exhibitors', 'awards', 'milestones', 'itinerary', 'hotels', 'registry', 'highlights', 'specs'
+  'speakers', 'sessions', 'tickets', 'sponsors', 'faqs', 'gallery', 'exhibitors', 'awards', 'milestones', 'itinerary', 'hotels', 'registry', 'highlights', 'specs', 'custom'
 ];
 
 export interface IntakeForm {
@@ -266,7 +267,7 @@ const contactStep = (c: EventCategoryId): StepSpec => ({
   ]
 });
 
-const reviewStep: StepSpec = { id: 'review', title: 'Review and create', subtitle: 'Check what will appear, then create the website.', sections: [{ kind: 'review' }] };
+const reviewStep: StepSpec = { id: 'review', title: 'Review and create', subtitle: 'Check what will appear, then create the website.', sections: [{ kind: 'list', list: 'custom', title: CUSTOM_SECTION_TITLE, hint: CUSTOM_SECTION_HINT, addLabel: 'Add a section', itemLabel: customItemLabel, fields: CUSTOM_SECTION_FIELDS, blank: () => ({ id: newId('custom'), title: '', body: '', images: '', links: '' }) }, { kind: 'review' }] };
 
 const TICKET_NOTE = 'Information only: pricing is shown and each button goes to your own booking page. The website takes no payment.';
 
@@ -423,7 +424,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
  * Turns the form into the project's requirements. Only what the organiser typed is carried over: no venue, dates, people, prices or
  * contact details are created, a blank list stays blank, and there is no payment, bank or UPI field of any kind.
  */
-export function buildRequirements(input: IntakeForm): ClientRequirements {
+function buildBaseRequirements(input: IntakeForm): ClientRequirements {
   const f = pruneBlank(input);
   const category = f.category;
   const v = f.v; const L = f.lists;
@@ -583,3 +584,10 @@ export function mergeDraft(base: IntakeForm, saved: IntakeForm): IntakeForm {
 
 /** Does the form hold anything the Admin typed? Used to decide whether a draft is worth keeping. */
 export const hasContent = (f: IntakeForm) => Object.values(f.v).some(Boolean) || LIST_KEYS.some((k) => (f.lists[k] || []).length > 0);
+
+/** Requirements from the intake, plus any custom sections ("Anything else to show?") the client added. */
+export function buildRequirements(input: IntakeForm): ClientRequirements {
+  const r = buildBaseRequirements(input);
+  const custom = entriesToCustomSections(input.lists.custom);
+  return custom.length ? { ...r, customSections: custom } : r;
+}

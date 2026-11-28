@@ -51,3 +51,6 @@ server/pglite-data/
 *.dump
 *.journal.json
 
+
+# Database CA certificates (e.g. Supabase prod-ca-2021.crt). The app reads DATABASE_SSL_CA from the environment.
+*.crt

@@ -459,6 +459,8 @@ export interface DeploymentRecord {
 
 export interface PublishingStatus {
   mode: PublishingMode;
+  /** Present when publishing is not configured: environment variables still to add on the server. */
+  missingSettings?: string[];
   state: PublishState;
   isSimulated: boolean;
   message: string;

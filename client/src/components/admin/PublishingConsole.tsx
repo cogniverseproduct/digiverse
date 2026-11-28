@@ -341,6 +341,14 @@ export const PublishingConsole: React.FC<PublishingConsoleProps> = ({ project, i
                     Publishing is switched off until the DigiVerse Vercel credentials are added to the server. Every other part of DigiVerse works normally.
                     The activation steps are in <span className="font-mono">docs/deployment/VERCEL.md</span>.
                   </p>
+                  {status.missingSettings && status.missingSettings.length > 0 && (
+                    <p className="text-slate-600">
+                      Still missing on the server (add in Vercel → Settings → Environment Variables, then redeploy):{' '}
+                      {status.missingSettings.map((name, i) => (
+                        <span key={name}>{i > 0 && ', '}<span className="font-mono font-semibold text-amber-800">{name}</span></span>
+                      ))}
+                    </p>
+                  )}
                 </div>
               )}
               {status?.mode === 'mock' && (

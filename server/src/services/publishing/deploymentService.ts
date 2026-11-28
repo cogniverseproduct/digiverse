@@ -85,8 +85,23 @@ export interface DeploymentView {
   readyAt?: string;
 }
 
+/**
+ * The settings still missing for real publishing (names only, never values). VERCEL_* and DIGIVERSE_VERCEL_* are both
+ * read; the message shows both so an Admin can match what is in the Vercel project.
+ */
+export function missingPublishingSettings(config: PublishingConfig): string[] {
+  if (config.mode !== 'not_configured') return [];
+  const missing: string[] = [];
+  if (!config.enabled) missing.push('VERCEL_ENABLED=true (or DIGIVERSE_VERCEL_ENABLED)');
+  if (!config.token) missing.push('VERCEL_TOKEN (or DIGIVERSE_VERCEL_TOKEN)');
+  if (!config.teamId) missing.push('VERCEL_TEAM_ID (or DIGIVERSE_VERCEL_TEAM_ID)');
+  return missing;
+}
+
 export interface PublishingStatusView {
   mode: PublishingMode;
+  /** Only when mode is not_configured: the environment variables still to add (names, never values). */
+  missingSettings?: string[];
   state: PublishState;
   isSimulated: boolean;
   /** Human sentence for the console header. */
@@ -196,7 +211,7 @@ export const deploymentService = {
   describeConfig() {
     const config = getPublishingConfig();
     const problems: string[] = [];
-    if (config.enabled && !config.token) problems.push('VERCEL_ENABLED is true but VERCEL_TOKEN is missing.');
+    if (config.enabled && !config.token) problems.push('Publishing is enabled but the token is missing: set VERCEL_TOKEN (or DIGIVERSE_VERCEL_TOKEN).');
     return {
       mode: config.mode,
       vercelEnabled: config.enabled,
@@ -205,6 +220,7 @@ export const deploymentService = {
       webhookSecretConfigured: Boolean(config.webhookSecret),
       mockMode: config.mockMode,
       problems,
+      missingSettings: missingPublishingSettings(config),
       message:
         config.mode === 'live'
           ? 'Publishing deploys client websites to the DigiVerse Vercel team.'
@@ -277,8 +293,10 @@ export const deploymentService = {
       failed: failedWhileLive ? 'The latest deployment failed. The previous version is still live.' : 'The latest deployment failed.'
     };
 
+    const missingSettings = missingPublishingSettings(config);
     return {
       mode: config.mode,
+      ...(missingSettings.length ? { missingSettings } : {}),
       state,
       isSimulated: (latest?.provider ?? (config.mode === 'mock' ? 'mock' : 'vercel')) === 'mock',
       message: messages[state],

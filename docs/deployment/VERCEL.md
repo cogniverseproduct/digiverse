@@ -65,9 +65,9 @@ whenever the console (or an API client) reads it, and optionally by the signed w
 
 Aliases with the same meaning: `DIGIVERSE_VERCEL_ENABLED`, `DIGIVERSE_VERCEL_TOKEN`
 (also `DIGIVERSE_VERCEL_API_TOKEN`), `DIGIVERSE_VERCEL_TEAM_ID`,
-`DIGIVERSE_VERCEL_WEBHOOK_SECRET`. **Unverified:** whether the Vercel dashboard accepts
-custom variable names starting with `VERCEL_` (its own system variables use that prefix).
-If it refuses them, use the `DIGIVERSE_VERCEL_*` names; nothing else changes.
+`DIGIVERSE_VERCEL_WEBHOOK_SECRET`. **Check that the publishing variables were really saved.** On 2026-11-28 importing a `.env` file left all three
+`VERCEL_*` publishing variables out of the project (publishing then shows "not configured"); adding them by hand in
+Settings -> Environment Variables worked. Either name family works. The Publishing Console lists any missing variable.
 
 Local development with no credentials: leave `VERCEL_ENABLED=false`, `VERCEL_TOKEN=`,
 `VERCEL_TEAM_ID=` (these are the defaults in `server/.env.example`). DigiVerse starts

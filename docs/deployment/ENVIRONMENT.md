@@ -17,7 +17,7 @@ values into chat, tickets or logs.
 | `PUBLIC_APP_URL` | Recommended | No | Canonical origin (absolute media URLs in exported sites, CORS). Falls back to Vercel's production URL, which makes preview deployments point at production. |
 | `SMTP_HOST` `SMTP_PORT` `SMTP_SECURE` `SMTP_USER` `SMTP_PASS` `MAIL_FROM` `MAIL_REPLY_TO` | To send mail | `SMTP_PASS`, `SMTP_USER` | Without SMTP nothing is sent; on Vercel the message body (with single-use links) is **not** logged. |
 | `GOOGLE_DRIVE_API_KEY` / `GOOGLE_ACCESS_TOKEN` | Optional | Yes | Server-side Drive access. `GOOGLE_ACCESS_TOKEN` is short-lived; prefer the API key for a static deployment. |
-| `VERCEL_ENABLED` `VERCEL_TOKEN` `VERCEL_TEAM_ID` `VERCEL_WEBHOOK_SECRET` | Only for real publishing | Token, webhook secret | Aliases `DIGIVERSE_VERCEL_*` exist. Publishing creates one Vercel project per client site. |
+| `DIGIVERSE_VERCEL_ENABLED` `DIGIVERSE_VERCEL_TOKEN` `DIGIVERSE_VERCEL_TEAM_ID` `DIGIVERSE_VERCEL_WEBHOOK_SECRET` | Only for real publishing | Token, webhook secret | Same as `VERCEL_ENABLED` `VERCEL_TOKEN` `VERCEL_TEAM_ID` (either works). After importing a `.env` into Vercel, check these were saved: an import on 2026-11-28 left them out; adding them by hand worked. Publishing creates one Vercel project per client site. |
 | `PLATFORM_PRIMARY_EMAIL` `PLATFORM_SECONDARY_EMAIL` | No | No | Contact identity; defaults built in. |
 | `SITES_ROOT_DOMAIN` | Later | No | Subdomain publishing. |
 | `CORS_ORIGINS` | No | No | Extra origins; same-origin needs nothing (localhost is always allowed). |
